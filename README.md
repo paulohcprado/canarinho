@@ -1,4 +1,4 @@
-﻿# 🐤 Canarinho — Ditado por Voz Offline para Android / Offline Voice-to-Text for Android
+# 🐤 Canarinho — Ditado por Voz Offline para Android / Offline Voice-to-Text for Android
 
 [![Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20(arm64)-3DDC84?logo=android&logoColor=white)](https://github.com/paulohcprado/canarinho)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
@@ -36,9 +36,3 @@ Nenhum dado de áudio é enviado para servidores externos: todo o processamento 
 4. Abra o **Canarinho**, conceda as permissões de **Microfone**, **Armazenamento** e **Acessibilidade**, escolha o modelo (**Small** ou **Turbo**) e toque em **Baixar Modelo Selecionado**.
 
 ### 🛠️ Compilação
-
-```bash
-git clone [https://github.com/paulohcprado/canarinho.git](https://github.com/paulohcprado/canarinho.git)
-cd canarinho
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
