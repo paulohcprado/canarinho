@@ -38,9 +38,7 @@ Nenhum dado de áudio é enviado para servidores externos: todo o processamento 
 ### 🛠️ Compilação
 
 ```bash
-git clone https://github.com/paulohcprado/canarinho.git
+git clone [https://github.com/paulohcprado/canarinho.git](https://github.com/paulohcprado/canarinho.git)
 cd canarinho
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
