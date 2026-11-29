@@ -1,0 +1,33 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pill_root"
+    android:layout_width="56dp"
+    android:layout_height="56dp"
+    android:background="@drawable/bg_pill"
+    android:elevation="8dp">
+
+    <ImageButton
+        android:id="@+id/btn_mic"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:contentDescription="Ditar texto"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@android:drawable/ic_btn_speak_now"
+        android:tint="#FFFFFF" />
+
+    <com.pcestari.flowlocal.ui.EqualizerView
+        android:id="@+id/equalizer_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/progress_processing"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="center"
+        android:indeterminateTint="#6C63FF"
+        android:visibility="gone" />
+</FrameLayout>

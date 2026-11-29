@@ -1,0 +1,194 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="12dp">
+
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:src="@drawable/ic_canarinho_logo"
+                android:contentDescription="Logo Canarinho" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Canarinho"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_hw_info"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Detectando processador..."
+                    android:textSize="12sp"
+                    android:alpha="0.75" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="1. Permissões Necessárias"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btn_perm_mic"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Permitir Microfone"
+            android:layout_marginBottom="6dp" />
+
+        <Button
+            android:id="@+id/btn_perm_files"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Permitir Armazenamento (Modelos)"
+            android:layout_marginBottom="6dp" />
+
+        <Button
+            android:id="@+id/btn_perm_acc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ativar Serviço de Acessibilidade"
+            android:layout_marginBottom="20dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="2. Modelo de Voz (Offline)"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="6dp" />
+
+        <RadioGroup
+            android:id="@+id/radio_model"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rb_small"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Whisper Small INT8 (Ultra Rápido • ~240 MB)" />
+
+            <RadioButton
+                android:id="@+id/rb_turbo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Whisper Turbo INT8 (Máxima Precisão • ~800 MB)" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/btn_download_model"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Baixar Modelo Selecionado"
+            android:layout_marginTop="6dp" />
+
+        <ProgressBar
+            android:id="@+id/progress_download"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:visibility="gone"
+            android:layout_marginTop="6dp" />
+
+        <TextView
+            android:id="@+id/txt_model_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Verificando modelos..."
+            android:textSize="13sp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="20dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="3. Idioma do Ditado"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="6dp" />
+
+        <Spinner
+            android:id="@+id/spinner_language"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="20dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="4. Aparência do Botão Flutuante"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="10dp" />
+
+        <TextView
+            android:id="@+id/txt_size_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Tamanho do botão: 56 dp"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@+id/seek_size"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="48"
+            android:progress="20"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="14dp" />
+
+        <TextView
+            android:id="@+id/txt_alpha_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Opacidade: 90%"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@+id/seek_alpha"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="80"
+            android:progress="70"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="20dp" />
+
+        <EditText
+            android:id="@+id/edit_test"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Toque aqui para testar o Canarinho agora..."
+            android:minLines="3"
+            android:gravity="top" />
+
+    </LinearLayout>
+</ScrollView>
