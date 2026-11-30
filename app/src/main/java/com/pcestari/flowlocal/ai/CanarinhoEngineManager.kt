@@ -14,6 +14,7 @@ object CanarinhoEngineManager {
     const val PREFS_NAME = "flow_prefs"
     const val ACTION_RELOAD_ENGINE = "com.pcestari.flowlocal.RELOAD_ENGINE"
     const val ACTION_UPDATE_UI = "com.pcestari.flowlocal.UPDATE_UI"
+    const val ACTION_PILL_STATE_CHANGED = "com.pcestari.flowlocal.PILL_STATE_CHANGED"
 
     sealed class LoadResult {
         data class Ready(

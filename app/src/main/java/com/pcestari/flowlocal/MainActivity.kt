@@ -1,10 +1,13 @@
 package com.pcestari.flowlocal
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -22,8 +25,10 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.switchmaterial.SwitchMaterial
 import com.pcestari.flowlocal.ai.CanarinhoEngineManager
 import com.pcestari.flowlocal.ai.WhisperEngine
+import com.pcestari.flowlocal.service.FloatingPillService
 import com.pcestari.flowlocal.util.HardwareProfiler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +45,11 @@ class MainActivity : AppCompatActivity() {
 
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var isDownloading = false
+    private var pendingStartPill = false
+    private var updatingSwitchProgrammatically = false
 
+    private lateinit var switchFloatingPill: SwitchMaterial
+    private lateinit var txtPillStatus: TextView
     private lateinit var btnPermMic: Button
     private lateinit var btnEnableIme: Button
     private lateinit var btnPermOverlay: Button
@@ -57,6 +66,14 @@ class MainActivity : AppCompatActivity() {
         "Automático (Detecta idioma falado)" to "auto"
     )
 
+    private val pillStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED) {
+                refreshPillSwitchUi()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -64,16 +81,53 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         val hw = HardwareProfiler.analyze(this)
 
+        val versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "0.11-alpha"
+        } catch (_: Exception) {
+            "0.11-alpha"
+        }
+        findViewById<TextView>(R.id.txt_app_title).text = "Canarinho v$versionName"
+
         findViewById<TextView>(R.id.txt_hw_info).text =
             "Chip: ${hw.socName} • ${hw.cpuCores} núcleos • ${hw.ramGb} GB RAM (${hw.optimalThreads} threads)"
 
+        switchFloatingPill = findViewById(R.id.switch_floating_pill)
+        txtPillStatus = findViewById(R.id.txt_pill_status)
         btnPermMic = findViewById(R.id.btn_perm_mic)
         btnEnableIme = findViewById(R.id.btn_enable_ime)
         val btnSelectIme = findViewById<Button>(R.id.btn_select_ime)
         btnPermOverlay = findViewById(R.id.btn_perm_overlay)
 
+        switchFloatingPill.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSwitchProgrammatically) return@setOnCheckedChangeListener
+            if (isChecked) {
+                startFloatingPillWithChecks()
+            } else {
+                stopFloatingPill()
+            }
+        }
+
         btnPermMic.setOnClickListener {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 100)
+        }
+
+        btnPermOverlay.setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) {
+                pendingStartPill = true
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            } else if (!FloatingPillService.isRunning) {
+                startFloatingPillWithChecks()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Botão flutuante já está ativo na tela!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
         btnEnableIme.setOnClickListener {
@@ -83,22 +137,6 @@ class MainActivity : AppCompatActivity() {
         btnSelectIme.setOnClickListener {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
-        }
-
-        btnPermOverlay.setOnClickListener {
-            if (!Settings.canDrawOverlays(this)) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
-            } else {
-                Toast.makeText(
-                    this,
-                    "Sobreposição já liberada! Adicione 'Pílula Canarinho' nas Configurações Rápidas.",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
         }
 
         // Seletor de Modelo (Small vs Turbo)
@@ -186,6 +224,13 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+
+        val filter = IntentFilter(CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(pillStateReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(pillStateReceiver, filter)
+        }
     }
 
     override fun onResume() {
@@ -194,6 +239,21 @@ class MainActivity : AppCompatActivity() {
         refreshModelStatus()
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
+
+        val hasMic = hasMicPermission()
+        val hasOverlay = Settings.canDrawOverlays(this)
+        val shouldAutoStart = pendingStartPill ||
+            (!prefs.contains("pill_enabled") && hasMic && hasOverlay) ||
+            (prefs.getBoolean("pill_enabled", false) && hasMic && hasOverlay)
+
+        if (shouldAutoStart && !FloatingPillService.isRunning && hasMic && hasOverlay) {
+            pendingStartPill = false
+            launchFloatingPillService()
+        } else if (pendingStartPill && (!hasMic || !hasOverlay)) {
+            pendingStartPill = false
+        }
+
+        refreshPillSwitchUi()
     }
 
     override fun onRequestPermissionsResult(
@@ -203,26 +263,88 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshPermissionStatus()
+        if (requestCode == 100 && pendingStartPill && hasMicPermission()) {
+            startFloatingPillWithChecks()
+        } else {
+            refreshPillSwitchUi()
+        }
+    }
+
+    private fun hasMicPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun startFloatingPillWithChecks() {
+        if (!hasMicPermission()) {
+            pendingStartPill = true
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 100)
+            refreshPillSwitchUi()
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            pendingStartPill = true
+            Toast.makeText(
+                this,
+                "Conceda permissão de sobreposição para exibir o botão flutuante.",
+                Toast.LENGTH_LONG
+            ).show()
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            refreshPillSwitchUi()
+            return
+        }
+        pendingStartPill = false
+        launchFloatingPillService()
+    }
+
+    private fun launchFloatingPillService() {
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("pill_enabled", true).apply()
+        val intent = Intent(this, FloatingPillService::class.java)
+        ContextCompat.startForegroundService(this, intent)
+        refreshPillSwitchUi(forceChecked = true)
+    }
+
+    private fun stopFloatingPill() {
+        pendingStartPill = false
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("pill_enabled", false).apply()
+        stopService(Intent(this, FloatingPillService::class.java))
+        refreshPillSwitchUi(forceChecked = false)
+    }
+
+    private fun refreshPillSwitchUi(forceChecked: Boolean? = null) {
+        val active = forceChecked ?: FloatingPillService.isRunning
+        updatingSwitchProgrammatically = true
+        switchFloatingPill.isChecked = active
+        updatingSwitchProgrammatically = false
+        txtPillStatus.text = if (active) {
+            "Ativo na tela • funciona com qualquer teclado padrão (sem acessibilidade, seguro para bancos)."
+        } else {
+            "Desativado • ative aqui ou pelo bloco 'Pílula Canarinho' nas Configurações Rápidas."
+        }
     }
 
     private fun refreshPermissionStatus() {
-        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        btnPermMic.text = if (hasMic) "Microfone Permitido ✓" else "Permitir Microfone"
+        btnPermMic.text = if (hasMicPermission()) "Microfone Permitido ✓" else "Permitir Microfone"
+
+        val hasOverlay = Settings.canDrawOverlays(this)
+        btnPermOverlay.text = if (hasOverlay) {
+            "Sobreposição Permitida ✓ (Botão Flutuante)"
+        } else {
+            "Permitir Sobreposição (Botão Flutuante)"
+        }
 
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeEnabled = imm.enabledInputMethodList.any { it.packageName == packageName }
         btnEnableIme.text = if (imeEnabled) {
             "Teclado de Voz Canarinho Ativado ✓"
         } else {
-            "Ativar Teclado de Voz Canarinho"
-        }
-
-        val hasOverlay = Settings.canDrawOverlays(this)
-        btnPermOverlay.text = if (hasOverlay) {
-            "Sobreposição Permitida ✓ (Pílula Rápida)"
-        } else {
-            "Permitir Sobreposição (Pílula Rápida)"
+            "Ativar Teclado de Voz Canarinho (Opcional)"
         }
     }
 
@@ -328,6 +450,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        try {
+            unregisterReceiver(pillStateReceiver)
+        } catch (_: Exception) {
+        }
         uiScope.cancel()
     }
 }

@@ -29,6 +29,10 @@ class CanarinhoTileService : TileService() {
     override fun onClick() {
         super.onClick()
         if (FloatingPillService.isRunning) {
+            getSharedPreferences(com.pcestari.flowlocal.ai.CanarinhoEngineManager.PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putBoolean("pill_enabled", false)
+                .apply()
             stopService(Intent(this, FloatingPillService::class.java))
             updateTile(active = false)
             return

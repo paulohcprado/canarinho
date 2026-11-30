@@ -12,7 +12,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="16dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -30,9 +30,10 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/txt_app_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Canarinho v1.1"
+                    android:text="Canarinho v0.11-alpha"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -46,10 +47,40 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Controle principal do botão flutuante (independente do teclado padrão) -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switch_floating_pill"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Exibir Botão Flutuante na Tela"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_pill_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.8"
+                    android:text="Funciona com qualquer teclado padrão (sem acessibilidade, seguro para bancos)."
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
             android:text="1. Configuração (Sem Acessibilidade)"
             android:textSize="16sp"
@@ -63,11 +94,18 @@
             android:text="Permitir Microfone" />
 
         <Button
+            android:id="@+id/btn_perm_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:text="Permitir Sobreposição (Botão Flutuante)" />
+
+        <Button
             android:id="@+id/btn_enable_ime"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="6dp"
-            android:text="Ativar Teclado de Voz Canarinho" />
+            android:text="Ativar Teclado de Voz Canarinho (Opcional)" />
 
         <Button
             android:id="@+id/btn_select_ime"
@@ -76,19 +114,12 @@
             android:layout_marginBottom="6dp"
             android:text="Escolher Teclado Atual" />
 
-        <Button
-            android:id="@+id/btn_perm_overlay"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:text="Permitir Sobreposição (Pílula Rápida)" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="20dp"
             android:alpha="0.78"
-            android:text="Dica: use o Teclado Canarinho para inserção direta em qualquer app (incluindo bancos) ou adicione o bloco 'Pílula Canarinho' nas Configurações Rápidas para copiar transcrições sob demanda."
+            android:text="Botão flutuante: funciona com qualquer teclado (Samsung, Gboard ou Canarinho) e também pode ser ligado/desligado pelo bloco 'Pílula Canarinho' nas Configurações Rápidas. Teclado Canarinho: insere texto direto sem precisar colar."
             android:textSize="12sp" />
 
         <TextView
@@ -161,7 +192,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
-            android:text="4. Aparência da Pílula Flutuante"
+            android:text="4. Aparência do Botão Flutuante"
             android:textSize="16sp"
             android:textStyle="bold" />
 
@@ -202,7 +233,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="top"
-            android:hint="Toque aqui para testar o teclado de voz Canarinho..."
+            android:hint="Toque aqui para testar o Canarinho agora..."
             android:minLines="3" />
 
     </LinearLayout>

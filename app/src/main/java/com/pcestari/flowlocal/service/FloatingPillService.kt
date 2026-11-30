@@ -88,6 +88,10 @@ class FloatingPillService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("pill_enabled", false)
+                .apply()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -100,7 +104,11 @@ class FloatingPillService : Service() {
 
         startForegroundSafely()
         isRunning = true
-        notifyTileChanged()
+        getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("pill_enabled", true)
+            .apply()
+        notifyStateChanged()
 
         showOverlay()
         loadModel(showToast = false)
@@ -250,6 +258,7 @@ class FloatingPillService : Service() {
             windowManager.addView(view, params)
             overlayView = view
             overlayParams = params
+            Log.i(TAG, "Pílula flutuante exibida com sucesso")
         } catch (e: Exception) {
             Log.e(TAG, "Falha ao exibir pílula flutuante", e)
             stopSelf()
@@ -324,11 +333,13 @@ class FloatingPillService : Service() {
             Toast.makeText(this, "Nenhuma fala detectada.", Toast.LENGTH_SHORT).show()
             return
         }
+        val insertedDirectly = CanarinhoInputMethodService.tryCommitText(text)
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", text))
         vibrate(25)
         val preview = if (text.length > 48) text.take(48) + "…" else text
-        Toast.makeText(this, "Copiado: $preview", Toast.LENGTH_SHORT).show()
+        val label = if (insertedDirectly) "Inserido" else "Copiado"
+        Toast.makeText(this, "$label: $preview", Toast.LENGTH_SHORT).show()
     }
 
     private fun setupDragAndClick(
@@ -394,7 +405,7 @@ class FloatingPillService : Service() {
         }
     }
 
-    private fun notifyTileChanged() {
+    private fun notifyStateChanged() {
         try {
             TileService.requestListeningState(
                 this,
@@ -402,12 +413,16 @@ class FloatingPillService : Service() {
             )
         } catch (_: Exception) {
         }
+        try {
+            sendBroadcast(Intent(CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED).setPackage(packageName))
+        } catch (_: Exception) {
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
-        notifyTileChanged()
+        notifyStateChanged()
         try {
             unregisterReceiver(prefsReceiver)
         } catch (_: Exception) {

@@ -59,6 +59,7 @@ class CanarinhoInputMethodService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         val filter = IntentFilter(CanarinhoEngineManager.ACTION_RELOAD_ENGINE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(reloadReceiver, filter, RECEIVER_NOT_EXPORTED)
@@ -281,12 +282,12 @@ class CanarinhoInputMethodService : InputMethodService() {
         }
     }
 
-    private fun commitTranscribedText(text: String) {
-        if (text.isBlank()) return
-        val ic = currentInputConnection ?: return
+    private fun commitTranscribedText(text: String): Boolean {
+        if (text.isBlank()) return false
+        val ic = currentInputConnection ?: return false
         val before = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
         val prefix = if (before.isNotEmpty() && !before.endsWith(" ") && !before.endsWith("\n")) " " else ""
-        ic.commitText(prefix + text, 1)
+        return ic.commitText(prefix + text, 1)
     }
 
     private fun switchKeyboard() {
@@ -318,6 +319,7 @@ class CanarinhoInputMethodService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (activeInstance === this) activeInstance = null
         try {
             unregisterReceiver(reloadReceiver)
         } catch (_: Exception) {
@@ -325,5 +327,16 @@ class CanarinhoInputMethodService : InputMethodService() {
         eqFeedJob?.cancel()
         recorder.forceStop()
         serviceScope.cancel()
+    }
+
+    companion object {
+        @Volatile
+        private var activeInstance: CanarinhoInputMethodService? = null
+
+        fun tryCommitText(text: String): Boolean {
+            val service = activeInstance ?: return false
+            if (!service.isInputViewShown) return false
+            return service.commitTranscribedText(text)
+        }
     }
 }
