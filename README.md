@@ -1,97 +1,117 @@
-﻿\# ðŸ¤ Canarinho â€” Ditado por Voz 100% Offline para Android / 100% Offline Voice-to-Text for Android
+﻿# 🐤 Canarinho — Ditado por Voz 100% Offline para Android / 100% Offline Voice-to-Text for Android
 
+[![Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20(arm64)-3DDC84?logo=android&logoColor=white)](https://github.com/paulohcprado/canarinho)
+[![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Sherpa-ONNX](https://img.shields.io/badge/Engine-Sherpa--ONNX%20%2B%20Whisper-FF6D00)](https://github.com/k2-fsa/sherpa-onnx)
+[![Version](https://img.shields.io/badge/Version-v1.1-FFD600)](https://github.com/paulohcprado/canarinho/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+[🇧🇷 Português](#-português) | [🇺🇸 English](#-english)
 
-\[!\[Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20(arm64)-3DDC84?logo=android\&logoColor=white)](https://github.com/paulohcprado/canarinho)
+---
 
-\[!\[Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin\&logoColor=white)](https://kotlinlang.org/)
+## 🇧🇷 Português
 
-\[!\[Sherpa-ONNX](https://img.shields.io/badge/Engine-Sherpa--ONNX%20%2B%20Whisper-FF6D00)](https://github.com/k2-fsa/sherpa-onnx)
+**Canarinho** é um aplicativo de produtividade e ditado por voz **100% local e offline** para Android, utilizando modelos **OpenAI Whisper (INT8)** executados diretamente no aparelho via **Sherpa-ONNX**.
 
-\[!\[License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+A partir da **v1.1**, o Canarinho foi completamente refatorado para **não utilizar `AccessibilityService` nem permissões de acesso amplo ao armazenamento** (`MANAGE_EXTERNAL_STORAGE` / `READ_EXTERNAL_STORAGE`), eliminando bloqueios em aplicativos bancários (como o Nubank) e avisos de configurações restritas do Android.
 
+Nenhum dado de áudio é enviado para servidores externos: todo o processamento acontece localmente no processador do celular, com detecção automática de hardware para escalar o número ideal de threads.
 
+### ✨ Principais Funcionalidades (v1.1)
 
-\[ðŸ‡§ðŸ‡· PortuguÃªs](#-portuguÃªs) | \[ðŸ‡ºðŸ‡¸ English](#-english)
+- **Privacidade Total (100% Offline):** Reconhecimento de fala local via `sherpa-onnx` com bibliotecas nativas `arm64-v8a` alinhadas a 16 KB.
+- **Zero Acessibilidade & Compatível com Apps Bancários:** Funciona sem `BIND_ACCESSIBILITY_SERVICE`, sem `MANAGE_EXTERNAL_STORAGE` e assinado com certificado próprio de release (`v2`/`v3`).
+- **Teclado de Voz Integrado (`CanarinhoInputMethodService`):**
+  - Inserção direta de texto em qualquer campo via `InputConnection.commitText()`.
+  - Equalizador em tempo real a **60 FPS** reativo à amplitude da voz.
+  - Botão dedicado de gravar/parar, seletor rápido de idioma (`PT`, `EN`, `ES`, `AUTO`) e barra utilitária (`⌨ Teclado`, `Espaço`, `⌫`, `↵ Enviar`).
+- **Pílula Flutuante sob Demanda nas Configurações Rápidas (`CanarinhoTileService`):**
+  - Bloco **Pílula Canarinho** no painel de Configurações Rápidas do Android.
+  - Ativa/desativa uma pílula arrastável usando apenas `SYSTEM_ALERT_WINDOW` (sem acessibilidade) e copia automaticamente a transcrição para a área de transferência.
+- **Armazenamento Seguro de Modelos:** Modelos Whisper INT8 baixados diretamente pelo app para o diretório privado externo (`context.getExternalFilesDir("models")`), sem exigir permissão de armazenamento:
+  - **Whisper Small (~240 MB):** Baixa latência, ideal para respostas rápidas e aparelhos intermediários.
+  - **Whisper Turbo (~800 MB):** Máxima precisão de pontuação e vocabulário, recomendado para chips topo de linha.
+- **Otimização Dinâmica de Hardware (`HardwareProfiler`):** Detecta automaticamente o SoC (Snapdragon, Dimensity, Exynos, Tensor), núcleos de CPU e memória RAM para configurar a contagem ideal de threads, além de aplicar corte automático de silêncio (*trim*) antes da inferência.
+- **Multi-idioma:** Suporte a **Português (`pt`)**, **Inglês (`en`)**, **Espanhol (`es`)** (com trava de idioma para máxima velocidade) ou **Detecção Automática (`auto`)**.
+- **Interface Personalizável:** Ajuste ao vivo do tamanho (`36 dp` a `84 dp`) e da opacidade (`20%` a `100%`) da pílula flutuante.
 
+### 📲 Instalação (APK)
 
+1. Acesse a aba **[Releases](../../releases)** deste repositório e baixe o arquivo `Canarinho-v1.1-arm64.apk`.
+2. Instale o APK assinado no seu aparelho Android (`arm64-v8a`, Android 8.0 ou superior). *(Caso possua a v1.0 instalada com assinatura debug, desinstale-a antes de instalar a v1.1).*
+3. Abra o **Canarinho**, conceda a permissão de **Microfone**, escolha o modelo (**Small** ou **Turbo**) e toque em **Baixar Modelo Selecionado**.
+4. Toque em **Ativar Teclado de Voz Canarinho** e depois em **Escolher Teclado Atual** para ditar diretamente em qualquer aplicativo.
+5. *(Opcional)* Toque em **Permitir Sobreposição (Pílula Rápida)** e adicione o bloco **Pílula Canarinho** nas Configurações Rápidas do Android para usar a pílula flutuante sob demanda.
 
-\---
+### 🛠️ Compilação a partir do Código-Fonte
 
+**Pré-requisitos:** JDK 17+, Android SDK (`compileSdk 35`, `minSdk 26`), Gradle 8.7+.
 
+1. Crie um arquivo `keystore.properties` na raiz do projeto (ignorado pelo Git) apontando para sua keystore de release:
 
-\## ðŸ‡§ðŸ‡· PortuguÃªs
+```properties
+storeFile=canarinho-release.jks
+storePassword=SUA_SENHA_STORE
+keyAlias=canarinho
+keyPassword=SUA_SENHA_KEY
+```
 
-
-
-\*\*Canarinho\*\* Ã© um aplicativo de acessibilidade e produtividade para Android que adiciona um botÃ£o flutuante inteligente sobre qualquer campo de texto (WhatsApp, e-mails, navegadores, notas) para ditar mensagens com \*\*transcriÃ§Ã£o 100% local e offline\*\*, utilizando modelos \*\*OpenAI Whisper (INT8)\*\* executados via \*\*Sherpa-ONNX\*\*.
-
-
-
-Nenhum dado de Ã¡udio Ã© enviado para servidores externos: todo o processamento acontece diretamente no processador do celular, com detecÃ§Ã£o automÃ¡tica de hardware para escalar o nÃºmero ideal de threads.
-
-
-
-\### âœ¨ Principais Funcionalidades
-
-
-
-\* \*\*Privacidade Total (100% Offline):\*\* Todo o reconhecimento de fala ocorre localmente no dispositivo via `sherpa-onnx` com bibliotecas nativas `arm64-v8a` alinhadas a 16 KB.
-
-\* \*\*BotÃ£o Flutuante Universal:\*\* Aparece automaticamente sempre que um campo de texto recebe foco (via `AccessibilityService`), permitindo arrastar para qualquer posiÃ§Ã£o na tela.
-
-\* \*\*Equalizador em Tempo Real (60 FPS):\*\* AnimaÃ§Ã£o fluida reativa Ã  amplitude real da voz captada pelo microfone durante a gravaÃ§Ã£o.
-
-\* \*\*SeleÃ§Ã£o de Modelos Whisper INT8:\*\*
-
-&#x20; \* \*\*Whisper Small (\~240 MB):\*\* Baixa latÃªncia, ideal para respostas rÃ¡pidas e aparelhos intermediÃ¡rios.
-
-&#x20; \* \*\*Whisper Turbo (\~800 MB):\*\* MÃ¡xima precisÃ£o de pontuaÃ§Ã£o e vocabulÃ¡rio, recomendado para chips topo de linha.
-
-\* \*\*Gerenciador de Download Integrado:\*\* Baixa os modelos diretamente pelo app com barra de progresso em tempo real para `/sdcard/Canarinho/models/`.
-
-\* \*\*OtimizaÃ§Ã£o DinÃ¢mica de Hardware (`HardwareProfiler`):\*\* Detecta automaticamente o SoC (Snapdragon, Dimensity, Exynos, Tensor), nÃºcleos de CPU e memÃ³ria RAM para configurar a contagem ideal de threads, alÃ©m de aplicar corte automÃ¡tico de silÃªncio (\*trim\*) antes da inferÃªncia.
-
-\* \*\*Multi-idioma:\*\* Suporte a \*\*PortuguÃªs (`pt`)\*\*, \*\*InglÃªs (`en`)\*\*, \*\*Espanhol (`es`)\*\* (com trava de idioma para mÃ¡xima velocidade) ou \*\*DetecÃ§Ã£o AutomÃ¡tica (`auto`)\*\*.
-
-\* \*\*Interface PersonalizÃ¡vel:\*\* Ajuste ao vivo do tamanho (`36 dp` a `84 dp`) e da opacidade (`20%` a `100%`) do botÃ£o flutuante.
-
-
-
-\### ðŸ“² InstalaÃ§Ã£o (APK)
-
-
-
-1\. Acesse a aba \*\*\[Releases](../../releases)\*\* deste repositÃ³rio e baixe o arquivo `Canarinho-v1.0-arm64.apk`.
-
-2\. Instale o APK no seu aparelho Android (`arm64-v8a`, Android 8.0 ou superior).
-
-3\. \*\*Android 13 / 14 / 15+ (ConfiguraÃ§Ã£o Restrita):\*\* Como o aplicativo Ã© instalado fora da Play Store e utiliza ServiÃ§o de Acessibilidade, o Android pode bloquear a chave na primeira tentativa. Para liberar:
-
-&#x20;  \* Abra \*\*ConfiguraÃ§Ãµes â†’ Aplicativos â†’ Canarinho\*\*.
-
-&#x20;  \* Toque no menu \*\*â‹®\*\* (canto superior direito) e selecione \*\*Permitir configuraÃ§Ãµes restritas\*\*.
-
-4\. Abra o \*\*Canarinho\*\*, conceda as permissÃµes de \*\*Microfone\*\*, \*\*Armazenamento\*\* e \*\*Acessibilidade\*\*, escolha o modelo (\*\*Small\*\* ou \*\*Turbo\*\*) e toque em \*\*Baixar Modelo Selecionado\*\*.
-
-
-
-\### ðŸ› ï¸ CompilaÃ§Ã£o a partir do CÃ³digo-Fonte
-
-
-
-\*\*PrÃ©-requisitos:\*\* JDK 17+, Android SDK (`compileSdk 35`, `NDK`), Gradle 8.7+.
-
-
+2. Compile e instale o APK assinado:
 
 ```bash
-
-git clone \[https://github.com/paulohcprado/canarinho.git](https://github.com/paulohcprado/canarinho.git)
-
+git clone https://github.com/paulohcprado/canarinho.git
 cd canarinho
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
 
-./gradlew assembleDebug
+*(No Windows com o wrapper local: `.\.gradle-bin\gradle-8.7\bin\gradle.bat assembleRelease`)*
 
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+---
 
+## 🇺🇸 English
 
+**Canarinho** is a **100% local and offline** voice-to-text productivity app for Android, powered by **OpenAI Whisper (INT8)** models running directly on-device via **Sherpa-ONNX**.
+
+Starting with **v1.1**, Canarinho has been refactored to **completely remove `AccessibilityService` and broad external storage permissions** (`MANAGE_EXTERNAL_STORAGE` / `READ_EXTERNAL_STORAGE`), eliminating banking app blocks (e.g., Nubank) and Android restricted-settings warnings.
+
+No audio data ever leaves your phone: all speech recognition runs locally on CPU with automatic hardware profiling to pick the optimal thread count.
+
+### ✨ Key Features (v1.1)
+
+- **100% Offline & Private:** Local speech recognition via `sherpa-onnx` with 16 KB page-aligned `arm64-v8a` native libraries.
+- **Zero Accessibility & Banking-App Safe:** No `BIND_ACCESSIBILITY_SERVICE`, no `MANAGE_EXTERNAL_STORAGE`, and signed with a dedicated release certificate (`v2`/`v3`).
+- **Built-in Voice Keyboard (`CanarinhoInputMethodService`):**
+  - Direct text insertion into any text field via `InputConnection.commitText()`.
+  - Real-time **60 FPS** voice-reactive equalizer (`EqualizerView`).
+  - Record/Stop toggle, quick language chips (`PT`, `EN`, `ES`, `AUTO`), and quick utility keys (`⌨ Keyboard`, `Space`, `⌫`, `↵ Send`).
+- **On-Demand Floating Pill via Quick Settings (`CanarinhoTileService`):**
+  - Toggle the draggable floating pill anytime from Android Quick Settings using only `SYSTEM_ALERT_WINDOW` (no Accessibility).
+  - Automatically copies the transcribed text to the system clipboard.
+- **Scoped Model Storage:** Downloads Whisper INT8 models directly into app-scoped external storage (`context.getExternalFilesDir("models")`) with zero storage permissions required:
+  - **Whisper Small (~240 MB):** Low latency, ideal for fast replies and mid-range devices.
+  - **Whisper Turbo (~800 MB):** Higher punctuation and vocabulary accuracy for flagship SoCs.
+- **Dynamic Hardware Profiling (`HardwareProfiler`):** Automatically detects SoC, CPU cores, and RAM to scale inference threads, plus automatic silence trimming prior to decoding.
+- **Multi-language:** Supports **Portuguese (`pt`)**, **English (`en`)**, **Spanish (`es`)**, or **Auto-detect (`auto`)**.
+
+### 📲 Installation (APK)
+
+1. Download `Canarinho-v1.1-arm64.apk` from the **[Releases](../../releases)** page.
+2. Install the signed APK on your Android device (`arm64-v8a`, Android 8.0+). *(If upgrading from a debug v1.0 build, uninstall v1.0 first.)*
+3. Open **Canarinho**, grant **Microphone** permission, choose **Small** or **Turbo**, and tap **Download**.
+4. Tap **Enable Voice Keyboard** and switch to **Canarinho Voz** whenever you want direct voice input.
+5. *(Optional)* Grant **Overlay** permission and add the **Pílula Canarinho** Quick Settings tile for on-demand clipboard dictation.
+
+### 🛠️ Building from Source
+
+**Prerequisites:** JDK 17+, Android SDK (`compileSdk 35`, `minSdk 26`), Gradle 8.7+.
+
+Create a local `keystore.properties` (gitignored) with your signing credentials, then run:
+
+```bash
+git clone https://github.com/paulohcprado/canarinho.git
+cd canarinho
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```

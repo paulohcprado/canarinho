@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -12,27 +12,27 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
+            android:layout_marginBottom="12dp"
             android:gravity="center_vertical"
-            android:layout_marginBottom="12dp">
+            android:orientation="horizontal">
 
             <ImageView
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:src="@drawable/ic_canarinho_logo"
-                android:contentDescription="Logo Canarinho" />
+                android:contentDescription="Logo Canarinho"
+                android:src="@drawable/ic_canarinho_logo" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:layout_marginStart="12dp">
+                android:orientation="vertical">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Canarinho"
+                    android:text="Canarinho v1.1"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -40,49 +40,64 @@
                     android:id="@+id/txt_hw_info"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:alpha="0.75"
                     android:text="Detectando processador..."
-                    android:textSize="12sp"
-                    android:alpha="0.75" />
+                    android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="1. Permissões Necessárias"
-            android:textSize="16sp"
-            android:textStyle="bold"
             android:layout_marginTop="8dp"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginBottom="8dp"
+            android:text="1. Configuração (Sem Acessibilidade)"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btn_perm_mic"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Permitir Microfone"
-            android:layout_marginBottom="6dp" />
+            android:layout_marginBottom="6dp"
+            android:text="Permitir Microfone" />
 
         <Button
-            android:id="@+id/btn_perm_files"
+            android:id="@+id/btn_enable_ime"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Permitir Armazenamento (Modelos)"
-            android:layout_marginBottom="6dp" />
+            android:layout_marginBottom="6dp"
+            android:text="Ativar Teclado de Voz Canarinho" />
 
         <Button
-            android:id="@+id/btn_perm_acc"
+            android:id="@+id/btn_select_ime"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Ativar Serviço de Acessibilidade"
-            android:layout_marginBottom="20dp" />
+            android:layout_marginBottom="6dp"
+            android:text="Escolher Teclado Atual" />
+
+        <Button
+            android:id="@+id/btn_perm_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:text="Permitir Sobreposição (Pílula Rápida)" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:alpha="0.78"
+            android:text="Dica: use o Teclado Canarinho para inserção direta em qualquer app (incluindo bancos) ou adicione o bloco 'Pílula Canarinho' nas Configurações Rápidas para copiar transcrições sob demanda."
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
             android:text="2. Modelo de Voz (Offline)"
             android:textSize="16sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="6dp" />
+            android:textStyle="bold" />
 
         <RadioGroup
             android:id="@+id/radio_model"
@@ -107,34 +122,34 @@
             android:id="@+id/btn_download_model"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Baixar Modelo Selecionado"
-            android:layout_marginTop="6dp" />
+            android:layout_marginTop="6dp"
+            android:text="Baixar Modelo Selecionado" />
 
         <ProgressBar
             android:id="@+id/progress_download"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:max="100"
-            android:visibility="gone"
-            android:layout_marginTop="6dp" />
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/txt_model_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Verificando modelos..."
-            android:textSize="13sp"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="20dp" />
+            android:layout_marginBottom="20dp"
+            android:text="Verificando modelos..."
+            android:textSize="13sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
             android:text="3. Idioma do Ditado"
             android:textSize="16sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="6dp" />
+            android:textStyle="bold" />
 
         <Spinner
             android:id="@+id/spinner_language"
@@ -145,10 +160,10 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="4. Aparência do Botão Flutuante"
+            android:layout_marginBottom="10dp"
+            android:text="4. Aparência da Pílula Flutuante"
             android:textSize="16sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="10dp" />
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/txt_size_label"
@@ -161,10 +176,10 @@
             android:id="@+id/seek_size"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="48"
-            android:progress="20"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="14dp" />
+            android:layout_marginBottom="14dp"
+            android:max="48"
+            android:progress="20" />
 
         <TextView
             android:id="@+id/txt_alpha_label"
@@ -177,18 +192,18 @@
             android:id="@+id/seek_alpha"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="80"
-            android:progress="70"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="20dp" />
+            android:layout_marginBottom="20dp"
+            android:max="80"
+            android:progress="70" />
 
         <EditText
             android:id="@+id/edit_test"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Toque aqui para testar o Canarinho agora..."
-            android:minLines="3"
-            android:gravity="top" />
+            android:gravity="top"
+            android:hint="Toque aqui para testar o teclado de voz Canarinho..."
+            android:minLines="3" />
 
     </LinearLayout>
 </ScrollView>

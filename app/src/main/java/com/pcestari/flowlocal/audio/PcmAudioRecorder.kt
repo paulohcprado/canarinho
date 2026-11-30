@@ -1,4 +1,4 @@
-﻿package com.pcestari.flowlocal.audio
+package com.pcestari.flowlocal.audio
 import android.annotation.SuppressLint
 import android.media.*
 import kotlinx.coroutines.*
@@ -38,5 +38,13 @@ class PcmAudioRecorder {
         try { audioRecord?.stop(); audioRecord?.release() } catch (_: Exception) {}
         audioRecord = null; currentAmplitude = 0f
         return synchronized(pcmBuffer) { FloatArray(pcmBuffer.size) { i -> pcmBuffer[i] / 32768.0f } }
+    }
+
+    fun forceStop() {
+        recordingJob?.cancel()
+        recordingJob = null
+        try { audioRecord?.stop(); audioRecord?.release() } catch (_: Exception) {}
+        audioRecord = null
+        currentAmplitude = 0f
     }
 }

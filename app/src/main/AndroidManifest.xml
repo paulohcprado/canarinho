@@ -1,15 +1,17 @@
-﻿<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.pcestari.flowlocal">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
-    <application android:icon="@drawable/ic_canarinho_logo" android:roundIcon="@drawable/ic_canarinho_logo"
+    <application
         android:allowBackup="true"
-        android:label="Canarinho"
+        android:icon="@drawable/ic_canarinho_logo"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_canarinho_logo"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
 
         <activity
@@ -22,23 +24,35 @@
         </activity>
 
         <service
-            android:name=".service.FlowAccessibilityService"
+            android:name=".service.CanarinhoInputMethodService"
             android:exported="true"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:label="@string/ime_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
+                <action android:name="android.view.InputMethod" />
             </intent-filter>
             <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
+                android:name="android.view.im"
+                android:resource="@xml/method" />
         </service>
+
+        <service
+            android:name=".service.CanarinhoTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_canarinho"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
+            android:name=".service.FloatingPillService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
     </application>
 </manifest>
-
-
-
-
-
-
-
-

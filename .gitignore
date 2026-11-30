@@ -1,4 +1,4 @@
-﻿*.apk
+*.apk
 *.aab
 *.ap_
 *.dex
@@ -21,3 +21,7 @@ captures/
 
 gradle.zip
 models_download/
+
+*.jks
+keystore.properties
+chaves.zip

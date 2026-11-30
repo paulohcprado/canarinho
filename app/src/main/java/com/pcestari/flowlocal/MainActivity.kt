@@ -1,19 +1,36 @@
-﻿package com.pcestari.flowlocal
+package com.pcestari.flowlocal
 
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.provider.Settings
 import android.view.View
-import android.widget.*
+import android.view.inputmethod.InputMethodManager
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.pcestari.flowlocal.ai.CanarinhoEngineManager
+import com.pcestari.flowlocal.ai.WhisperEngine
 import com.pcestari.flowlocal.util.HardwareProfiler
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -23,6 +40,15 @@ class MainActivity : AppCompatActivity() {
 
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var isDownloading = false
+
+    private lateinit var btnPermMic: Button
+    private lateinit var btnEnableIme: Button
+    private lateinit var btnPermOverlay: Button
+    private lateinit var spinnerLang: Spinner
+    private lateinit var rbSmall: RadioButton
+    private lateinit var rbTurbo: RadioButton
+    private lateinit var btnDownload: Button
+    private lateinit var txtStatus: TextView
 
     private val languages = listOf(
         "Português (Rápido / Fixo)" to "pt",
@@ -35,49 +61,55 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val prefs = getSharedPreferences("flow_prefs", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         val hw = HardwareProfiler.analyze(this)
 
         findViewById<TextView>(R.id.txt_hw_info).text =
             "Chip: ${hw.socName} • ${hw.cpuCores} núcleos • ${hw.ramGb} GB RAM (${hw.optimalThreads} threads)"
 
-        findViewById<Button>(R.id.btn_perm_mic).setOnClickListener {
+        btnPermMic = findViewById(R.id.btn_perm_mic)
+        btnEnableIme = findViewById(R.id.btn_enable_ime)
+        val btnSelectIme = findViewById<Button>(R.id.btn_select_ime)
+        btnPermOverlay = findViewById(R.id.btn_perm_overlay)
+
+        btnPermMic.setOnClickListener {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 100)
         }
 
-        findViewById<Button>(R.id.btn_perm_files).setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-                intent.data = Uri.parse("package:$packageName")
-                startActivity(intent)
-            }
+        btnEnableIme.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
 
-        findViewById<Button>(R.id.btn_perm_acc).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        btnSelectIme.setOnClickListener {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
+        }
+
+        btnPermOverlay.setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            } else {
+                Toast.makeText(
+                    this,
+                    "Sobreposição já liberada! Adicione 'Pílula Canarinho' nas Configurações Rápidas.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
         // Seletor de Modelo (Small vs Turbo)
-        val rbSmall = findViewById<RadioButton>(R.id.rb_small)
-        val rbTurbo = findViewById<RadioButton>(R.id.rb_turbo)
-        val btnDownload = findViewById<Button>(R.id.btn_download_model)
+        rbSmall = findViewById(R.id.rb_small)
+        rbTurbo = findViewById(R.id.rb_turbo)
+        btnDownload = findViewById(R.id.btn_download_model)
         val progressDownload = findViewById<ProgressBar>(R.id.progress_download)
-        val txtStatus = findViewById<TextView>(R.id.txt_model_status)
+        txtStatus = findViewById(R.id.txt_model_status)
 
-        val savedModel = prefs.getString("model_type", hw.recommendedModel) ?: "turbo"
+        val savedModel = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
         if (savedModel == "small") rbSmall.isChecked = true else rbTurbo.isChecked = true
-
-        fun refreshModelStatus() {
-            val selected = if (rbSmall.isChecked) "small" else "turbo"
-            val installed = isModelInstalled(selected)
-            if (installed) {
-                txtStatus.text = "Status: Modelo ${selected.uppercase()} instalado e ativo!"
-                btnDownload.text = "Modelo ${selected.uppercase()} Já Instalado (Rebaixar)"
-            } else {
-                txtStatus.text = "Status: Modelo ${selected.uppercase()} não encontrado. Toque acima para baixar."
-                btnDownload.text = "Baixar Modelo ${selected.uppercase()}"
-            }
-        }
 
         refreshModelStatus()
 
@@ -85,8 +117,8 @@ class MainActivity : AppCompatActivity() {
             val selected = if (checkedId == R.id.rb_small) "small" else "turbo"
             prefs.edit().putString("model_type", selected).apply()
             refreshModelStatus()
-            if (isModelInstalled(selected)) {
-                sendBroadcast(Intent("com.pcestari.flowlocal.RELOAD_ENGINE").setPackage(packageName))
+            if (WhisperEngine.isModelInstalled(this, selected)) {
+                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
             }
         }
 
@@ -95,31 +127,30 @@ class MainActivity : AppCompatActivity() {
             val selected = if (rbSmall.isChecked) "small" else "turbo"
             downloadModelFiles(selected, btnDownload, progressDownload, txtStatus) {
                 refreshModelStatus()
-                sendBroadcast(Intent("com.pcestari.flowlocal.RELOAD_ENGINE").setPackage(packageName))
+                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
             }
         }
 
         // Seletor de Idioma
-        val spinnerLang = findViewById<Spinner>(R.id.spinner_language)
+        spinnerLang = findViewById(R.id.spinner_language)
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, languages.map { it.first })
         spinnerLang.adapter = adapter
 
-        val savedLang = prefs.getString("language_code", "pt") ?: "pt"
-        val initialIdx = languages.indexOfFirst { it.second == savedLang }.coerceAtLeast(0)
-        spinnerLang.setSelection(initialIdx, false)
+        syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
 
         spinnerLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val code = languages[position].second
                 if (prefs.getString("language_code", "pt") != code) {
                     prefs.edit().putString("language_code", code).apply()
-                    sendBroadcast(Intent("com.pcestari.flowlocal.RELOAD_ENGINE").setPackage(packageName))
+                    sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
                 }
             }
+
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        // Controles de Aparência
+        // Controles de Aparência da Pílula
         val txtSize = findViewById<TextView>(R.id.txt_size_label)
         val seekSize = findViewById<SeekBar>(R.id.seek_size)
         val savedSize = prefs.getInt("pill_size_dp", 56)
@@ -131,8 +162,9 @@ class MainActivity : AppCompatActivity() {
                 val dp = 36 + progress
                 txtSize.text = "Tamanho do botão: ${dp} dp"
                 prefs.edit().putInt("pill_size_dp", dp).apply()
-                sendBroadcast(Intent("com.pcestari.flowlocal.UPDATE_UI").setPackage(packageName))
+                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_UPDATE_UI).setPackage(packageName))
             }
+
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
@@ -148,23 +180,70 @@ class MainActivity : AppCompatActivity() {
                 val pct = 20 + progress
                 txtAlpha.text = "Opacidade: ${pct}%"
                 prefs.edit().putInt("pill_alpha_pct", pct).apply()
-                sendBroadcast(Intent("com.pcestari.flowlocal.UPDATE_UI").setPackage(packageName))
+                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_UPDATE_UI).setPackage(packageName))
             }
+
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
     }
 
-    private fun isModelInstalled(modelType: String): Boolean {
-        val dirs = if (modelType == "small") {
-            listOf("/sdcard/Canarinho/models/small", "/sdcard/FlowLocal/models/small")
+    override fun onResume() {
+        super.onResume()
+        refreshPermissionStatus()
+        refreshModelStatus()
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshPermissionStatus()
+    }
+
+    private fun refreshPermissionStatus() {
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        btnPermMic.text = if (hasMic) "Microfone Permitido ✓" else "Permitir Microfone"
+
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val imeEnabled = imm.enabledInputMethodList.any { it.packageName == packageName }
+        btnEnableIme.text = if (imeEnabled) {
+            "Teclado de Voz Canarinho Ativado ✓"
         } else {
-            listOf("/sdcard/Canarinho/models/turbo", "/sdcard/FlowLocal/models/whisper")
+            "Ativar Teclado de Voz Canarinho"
         }
-        return dirs.any { d ->
-            File("$d/encoder.int8.onnx").exists() &&
-            File("$d/decoder.int8.onnx").exists() &&
-            File("$d/tokens.txt").exists()
+
+        val hasOverlay = Settings.canDrawOverlays(this)
+        btnPermOverlay.text = if (hasOverlay) {
+            "Sobreposição Permitida ✓ (Pílula Rápida)"
+        } else {
+            "Permitir Sobreposição (Pílula Rápida)"
+        }
+    }
+
+    private fun syncLanguageSpinner(langCode: String) {
+        val idx = languages.indexOfFirst { it.second == langCode }.coerceAtLeast(0)
+        if (spinnerLang.selectedItemPosition != idx) {
+            spinnerLang.setSelection(idx, false)
+        }
+    }
+
+    private fun refreshModelStatus() {
+        if (isDownloading) return
+        val selected = if (rbSmall.isChecked) "small" else "turbo"
+        val installed = WhisperEngine.isModelInstalled(this, selected)
+        val modelDir = WhisperEngine.getModelDir(this, selected)
+        if (installed) {
+            txtStatus.text = "Status: Modelo ${selected.uppercase()} instalado e ativo!\nPasta: ${modelDir.absolutePath}"
+            btnDownload.text = "Modelo ${selected.uppercase()} Já Instalado (Rebaixar)"
+        } else {
+            txtStatus.text = "Status: Modelo ${selected.uppercase()} não encontrado. Toque acima para baixar (sem permissão de armazenamento)."
+            btnDownload.text = "Baixar Modelo ${selected.uppercase()}"
         }
     }
 
@@ -180,7 +259,7 @@ class MainActivity : AppCompatActivity() {
         bar.visibility = View.VISIBLE
         bar.progress = 0
 
-        val targetDir = File("/sdcard/Canarinho/models/$modelType").apply { mkdirs() }
+        val targetDir = WhisperEngine.getModelDir(this, modelType).apply { mkdirs() }
         val baseHf = if (modelType == "small") {
             "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main"
         } else {
@@ -189,16 +268,18 @@ class MainActivity : AppCompatActivity() {
         val prefix = if (modelType == "small") "small" else "turbo"
 
         val files = listOf(
-            "$baseHf/$prefix-tokens.txt" to File(targetDir, "tokens.txt"),
-            "$baseHf/$prefix-encoder.int8.onnx" to File(targetDir, "encoder.int8.onnx"),
-            "$baseHf/$prefix-decoder.int8.onnx" to File(targetDir, "decoder.int8.onnx")
+            "$baseHf/$prefix-tokens.txt" to File(targetDir, WhisperEngine.FILE_TOKENS),
+            "$baseHf/$prefix-encoder.int8.onnx" to File(targetDir, WhisperEngine.FILE_ENCODER),
+            "$baseHf/$prefix-decoder.int8.onnx" to File(targetDir, WhisperEngine.FILE_DECODER)
         )
 
         uiScope.launch(Dispatchers.IO) {
             try {
                 for ((idx, pair) in files.withIndex()) {
                     val (urlStr, outFile) = pair
+                    val tmpFile = File(targetDir, "${outFile.name}.tmp")
                     withContext(Dispatchers.Main) {
+                        bar.progress = 0
                         status.text = "Baixando arquivo ${idx + 1}/3 (${outFile.name})..."
                     }
                     val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
@@ -206,21 +287,26 @@ class MainActivity : AppCompatActivity() {
                         connectTimeout = 15000
                         readTimeout = 30000
                     }
-                    val total = conn.contentLength.toLong()
+                    val total = conn.contentLengthLong
                     conn.inputStream.use { input ->
-                        FileOutputStream(outFile).use { output ->
+                        FileOutputStream(tmpFile).use { output ->
                             val buf = ByteArray(16384)
                             var downloaded = 0L
                             var read: Int
                             while (input.read(buf).also { read = it } != -1) {
                                 output.write(buf, 0, read)
                                 downloaded += read
-                                if (total > 0) {
-                                    val pct = ((downloaded * 100) / total).toInt()
+                                if (total > 0L) {
+                                    val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                                     withContext(Dispatchers.Main) { bar.progress = pct }
                                 }
                             }
                         }
+                    }
+                    if (outFile.exists()) outFile.delete()
+                    if (!tmpFile.renameTo(outFile)) {
+                        tmpFile.copyTo(outFile, overwrite = true)
+                        tmpFile.delete()
                     }
                 }
                 withContext(Dispatchers.Main) {
@@ -234,7 +320,7 @@ class MainActivity : AppCompatActivity() {
                     isDownloading = false
                     btn.isEnabled = true
                     bar.visibility = View.GONE
-                    status.text = "Erro ao baixar: ${e.message}. Verifique a internet e a permissão de armazenamento."
+                    status.text = "Erro ao baixar: ${e.message}. Verifique sua conexão com a internet."
                 }
             }
         }

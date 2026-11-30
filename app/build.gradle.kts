@@ -1,6 +1,16 @@
-﻿plugins {
+import java.io.FileInputStream
+import java.util.Properties
+
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+val keystoreProps = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.exists()) {
+        FileInputStream(propsFile).use { load(it) }
+    }
 }
 
 android {
@@ -15,6 +25,26 @@ android {
         versionName = "1.1"
         ndk {
             abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(keystoreProps.getProperty("storeFile", "canarinho-release.jks"))
+            storePassword = keystoreProps.getProperty("storePassword", System.getenv("CANARINHO_STORE_PASSWORD") ?: "")
+            keyAlias = keystoreProps.getProperty("keyAlias", "canarinho")
+            keyPassword = keystoreProps.getProperty("keyPassword", System.getenv("CANARINHO_KEY_PASSWORD") ?: "")
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 

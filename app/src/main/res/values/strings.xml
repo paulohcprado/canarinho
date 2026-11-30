@@ -1,1 +1,10 @@
-﻿<resources><string name="app_name">Canarinho</string></resources>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Canarinho</string>
+    <string name="ime_name">Canarinho Voz</string>
+    <string name="ime_subtype_voice">Ditado por Voz (Offline)</string>
+    <string name="tile_label">Pílula Canarinho</string>
+    <string name="pill_notification_channel">Pílula Flutuante Canarinho</string>
+    <string name="pill_notification_title">Canarinho ativo</string>
+    <string name="pill_notification_text">Toque aqui ou no atalho rápido para fechar a pílula</string>
+</resources>

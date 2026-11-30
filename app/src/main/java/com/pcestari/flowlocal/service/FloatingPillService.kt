@@ -1,0 +1,430 @@
+package com.pcestari.flowlocal.service
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.Settings
+import android.service.quicksettings.TileService
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.ImageButton
+import android.widget.ProgressBar
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.pcestari.flowlocal.R
+import com.pcestari.flowlocal.ai.CanarinhoEngineManager
+import com.pcestari.flowlocal.audio.PcmAudioRecorder
+import com.pcestari.flowlocal.ui.EqualizerView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+class FloatingPillService : Service() {
+
+    private lateinit var windowManager: WindowManager
+    private var overlayView: View? = null
+    private var overlayParams: WindowManager.LayoutParams? = null
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val recorder = PcmAudioRecorder()
+    private var isRecording = false
+    private var isProcessing = false
+    private var eqFeedJob: Job? = null
+
+    private val prefsReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                CanarinhoEngineManager.ACTION_UPDATE_UI -> applySavedAppearance()
+                CanarinhoEngineManager.ACTION_RELOAD_ENGINE -> loadModel(showToast = true)
+            }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        val filter = IntentFilter().apply {
+            addAction(CanarinhoEngineManager.ACTION_UPDATE_UI)
+            addAction(CanarinhoEngineManager.ACTION_RELOAD_ENGINE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(prefsReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(prefsReceiver, filter)
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Permissão de sobreposição necessária.", Toast.LENGTH_SHORT).show()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        startForegroundSafely()
+        isRunning = true
+        notifyTileChanged()
+
+        showOverlay()
+        loadModel(showToast = false)
+
+        return START_NOT_STICKY
+    }
+
+    private fun startForegroundSafely() {
+        try {
+            val channelId = NOTIFICATION_CHANNEL_ID
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val nm = getSystemService(NotificationManager::class.java)
+                if (nm.getNotificationChannel(channelId) == null) {
+                    val channel = NotificationChannel(
+                        channelId,
+                        getString(R.string.pill_notification_channel),
+                        NotificationManager.IMPORTANCE_LOW
+                    ).apply {
+                        setShowBadge(false)
+                    }
+                    nm.createNotificationChannel(channel)
+                }
+            }
+
+            val stopIntent = Intent(this, FloatingPillService::class.java).apply {
+                action = ACTION_STOP
+            }
+            val stopPendingIntent = PendingIntent.getService(
+                this,
+                0,
+                stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val notification: Notification = NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(R.drawable.ic_tile_canarinho)
+                .setContentTitle(getString(R.string.pill_notification_title))
+                .setContentText(getString(R.string.pill_notification_text))
+                .setOngoing(true)
+                .setSilent(true)
+                .setContentIntent(stopPendingIntent)
+                .build()
+
+            val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMic) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
+                0
+            }
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
+        } catch (e: Exception) {
+            Log.e(TAG, "Falha ao iniciar foreground service", e)
+        }
+    }
+
+    private fun loadModel(showToast: Boolean) {
+        serviceScope.launch {
+            when (val res = CanarinhoEngineManager.getOrLoad(this@FloatingPillService, forceReload = showToast)) {
+                is CanarinhoEngineManager.LoadResult.Ready -> {
+                    if (showToast) {
+                        Toast.makeText(
+                            this@FloatingPillService,
+                            "Canarinho pronto (${res.modelType.uppercase()} • ${res.languageCode.uppercase()})",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                is CanarinhoEngineManager.LoadResult.MissingModel -> {
+                    Toast.makeText(
+                        this@FloatingPillService,
+                        "Abra o app Canarinho para baixar o modelo ${res.modelType.uppercase()}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                is CanarinhoEngineManager.LoadResult.Error -> {
+                    Toast.makeText(
+                        this@FloatingPillService,
+                        "Erro ao carregar modelo: ${res.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun applySavedAppearance() {
+        val view = overlayView ?: return
+        val params = overlayParams ?: return
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        val sizeDp = prefs.getInt("pill_size_dp", 56)
+        val alphaPct = prefs.getInt("pill_alpha_pct", 90)
+
+        val sizePx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            sizeDp.toFloat(),
+            resources.displayMetrics
+        ).toInt()
+        params.width = sizePx
+        params.height = sizePx
+        view.alpha = (alphaPct / 100f).coerceIn(0.2f, 1.0f)
+
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showOverlay() {
+        if (overlayView != null) {
+            applySavedAppearance()
+            return
+        }
+        try {
+            val view = LayoutInflater.from(this).inflate(R.layout.overlay_mic_pill, null)
+            val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            val sizeDp = prefs.getInt("pill_size_dp", 56)
+            val alphaPct = prefs.getInt("pill_alpha_pct", 90)
+            val sizePx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                sizeDp.toFloat(),
+                resources.displayMetrics
+            ).toInt()
+
+            val params = WindowManager.LayoutParams(
+                sizePx,
+                sizePx,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                x = 24
+                y = 80
+            }
+            view.alpha = (alphaPct / 100f).coerceIn(0.2f, 1.0f)
+
+            val btnMic = view.findViewById<ImageButton>(R.id.btn_mic)
+            val eqView = view.findViewById<EqualizerView>(R.id.equalizer_view)
+            val progress = view.findViewById<ProgressBar>(R.id.progress_processing)
+
+            setupDragAndClick(view, params) {
+                toggleRecording(btnMic, eqView, progress)
+            }
+
+            windowManager.addView(view, params)
+            overlayView = view
+            overlayParams = params
+        } catch (e: Exception) {
+            Log.e(TAG, "Falha ao exibir pílula flutuante", e)
+            stopSelf()
+        }
+    }
+
+    private fun toggleRecording(btnMic: ImageButton, eqView: EqualizerView, progress: ProgressBar) {
+        if (isProcessing) return
+
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!hasMic) {
+            Toast.makeText(this, "Permita o microfone no app Canarinho.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!CanarinhoEngineManager.isReady()) {
+            Toast.makeText(this, "Modelo não carregado. Abra o app Canarinho.", Toast.LENGTH_SHORT).show()
+            loadModel(showToast = false)
+            return
+        }
+
+        vibrate(35)
+        if (!isRecording) {
+            isRecording = true
+            btnMic.visibility = View.GONE
+            eqView.visibility = View.VISIBLE
+            eqView.startAnimation()
+            recorder.start(serviceScope)
+
+            eqFeedJob?.cancel()
+            eqFeedJob = serviceScope.launch {
+                while (isRecording) {
+                    eqView.targetAmplitude = recorder.currentAmplitude
+                    delay(16)
+                }
+            }
+        } else {
+            isRecording = false
+            isProcessing = true
+            eqFeedJob?.cancel()
+            eqView.stopAnimation()
+            eqView.visibility = View.GONE
+            progress.visibility = View.VISIBLE
+
+            serviceScope.launch {
+                try {
+                    val samples = recorder.stopAndGetFloatSamples()
+                    val finalText = CanarinhoEngineManager.transcribe(
+                        context = this@FloatingPillService,
+                        samples = samples,
+                        targetPackageName = ""
+                    )
+                    copyToClipboard(finalText)
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        this@FloatingPillService,
+                        "Erro ao transcrever: ${e.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } finally {
+                    isProcessing = false
+                    progress.visibility = View.GONE
+                    btnMic.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    private fun copyToClipboard(text: String) {
+        if (text.isBlank()) {
+            Toast.makeText(this, "Nenhuma fala detectada.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", text))
+        vibrate(25)
+        val preview = if (text.length > 48) text.take(48) + "…" else text
+        Toast.makeText(this, "Copiado: $preview", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun setupDragAndClick(
+        container: View,
+        params: WindowManager.LayoutParams,
+        onClick: () -> Unit
+    ) {
+        var initialX = 0
+        var initialY = 0
+        var initialTouchX = 0f
+        var initialTouchY = 0f
+        val listener = View.OnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = params.x
+                    initialY = params.y
+                    initialTouchX = event.rawX
+                    initialTouchY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = initialX - (event.rawX - initialTouchX).toInt()
+                    params.y = initialY + (event.rawY - initialTouchY).toInt()
+                    try {
+                        windowManager.updateViewLayout(container, params)
+                    } catch (_: Exception) {
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (abs(event.rawX - initialTouchX) <= 14 && abs(event.rawY - initialTouchY) <= 14) {
+                        onClick()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        container.setOnTouchListener(listener)
+        container.findViewById<View>(R.id.btn_mic).setOnTouchListener(listener)
+        container.findViewById<View>(R.id.equalizer_view).setOnTouchListener(listener)
+    }
+
+    private fun vibrate(ms: Long) {
+        try {
+            @Suppress("DEPRECATION")
+            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun hideOverlay() {
+        eqFeedJob?.cancel()
+        overlayView?.let {
+            try {
+                windowManager.removeView(it)
+            } catch (_: Exception) {
+            }
+            overlayView = null
+        }
+    }
+
+    private fun notifyTileChanged() {
+        try {
+            TileService.requestListeningState(
+                this,
+                ComponentName(this, CanarinhoTileService::class.java)
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isRunning = false
+        notifyTileChanged()
+        try {
+            unregisterReceiver(prefsReceiver)
+        } catch (_: Exception) {
+        }
+        recorder.forceStop()
+        hideOverlay()
+        serviceScope.cancel()
+    }
+
+    companion object {
+        private const val TAG = "FloatingPillService"
+        private const val NOTIFICATION_CHANNEL_ID = "canarinho_pill_channel"
+        private const val NOTIFICATION_ID = 1101
+        const val ACTION_STOP = "com.pcestari.flowlocal.STOP_PILL"
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+    }
+}

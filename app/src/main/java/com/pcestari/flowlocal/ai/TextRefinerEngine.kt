@@ -1,14 +1,18 @@
-﻿package com.pcestari.flowlocal.ai
+package com.pcestari.flowlocal.ai
 
 import android.content.Context
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
 import java.io.File
 
-class TextRefinerEngine(context: Context, modelPath: String) {
+class TextRefinerEngine(
+    context: Context,
+    modelPath: String = getDefaultModelFile(context).absolutePath
+) {
     private var llmInference: LlmInference? = null
 
     init {
-        if (File(modelPath).exists()) {
+        val file = File(modelPath)
+        if (file.exists() && file.length() > 0L) {
             val options = LlmInference.LlmInferenceOptions.builder()
                 .setModelPath(modelPath)
                 .setMaxTokens(1024)
@@ -46,5 +50,19 @@ class TextRefinerEngine(context: Context, modelPath: String) {
         """.trimIndent()
 
         return engine.generateResponse(prompt).trim()
+    }
+
+    fun release() {
+        try {
+            llmInference?.close()
+        } catch (_: Exception) {
+        }
+        llmInference = null
+    }
+
+    companion object {
+        fun getDefaultModelFile(context: Context): File {
+            return File(WhisperEngine.getModelsRootDir(context), "llm.bin")
+        }
     }
 }
