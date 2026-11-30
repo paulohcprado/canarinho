@@ -97,39 +97,69 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Equalizador 60 FPS -->
+    <!-- Equalizador delicado 60 FPS -->
     <com.pcestari.flowlocal.ui.EqualizerView
         android:id="@+id/ime_equalizer"
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:layout_marginTop="10dp" />
 
-    <!-- Botão principal gravar/parar + indicador de processamento -->
-    <FrameLayout
-        android:layout_width="72dp"
-        android:layout_height="72dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="6dp">
+    <!-- Botão principal gravar/parar + cancelar opcional -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:orientation="horizontal">
 
-        <ImageButton
-            android:id="@+id/btn_ime_record"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_ime_record_idle"
-            android:contentDescription="Gravar ou parar ditado"
-            android:padding="18dp"
-            android:scaleType="fitCenter"
-            android:src="@android:drawable/ic_btn_speak_now"
-            android:tint="#FFFFFF" />
+        <TextView
+            android:id="@+id/btn_ime_cancel"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_ime_action_btn"
+            android:gravity="center"
+            android:text="✕"
+            android:textColor="#B8BED4"
+            android:textSize="16sp"
+            android:visibility="invisible" />
 
-        <ProgressBar
-            android:id="@+id/ime_progress"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center"
-            android:indeterminateTint="#FFD600"
-            android:visibility="gone" />
-    </FrameLayout>
+        <FrameLayout
+            android:layout_width="72dp"
+            android:layout_height="72dp">
+
+            <ImageButton
+                android:id="@+id/btn_ime_record"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_ime_record_idle"
+                android:contentDescription="Gravar ou parar ditado"
+                android:padding="18dp"
+                android:scaleType="fitCenter"
+                android:src="@android:drawable/ic_btn_speak_now"
+                android:tint="#FFFFFF" />
+
+            <ProgressBar
+                android:id="@+id/ime_progress"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="center"
+                android:indeterminateTint="#FFD54F"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/btn_ime_auto_return"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="20dp"
+            android:background="@drawable/bg_ime_chip_active"
+            android:gravity="center"
+            android:text="↩"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/txt_ime_hint"

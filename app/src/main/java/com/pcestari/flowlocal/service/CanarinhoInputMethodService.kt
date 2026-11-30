@@ -2,6 +2,8 @@ package com.pcestari.flowlocal.service
 
 import android.Manifest
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -39,20 +41,30 @@ class CanarinhoInputMethodService : InputMethodService() {
 
     private var isRecording = false
     private var isProcessing = false
+    private var pendingAutoRecord = false
+    private var hasAutoStartedForView = false
     private var eqFeedJob: Job? = null
 
     private var txtStatus: TextView? = null
     private var txtHint: TextView? = null
     private var eqView: EqualizerView? = null
     private var btnRecord: ImageButton? = null
+    private var btnCancel: TextView? = null
+    private var btnAutoReturn: TextView? = null
     private var progressBar: ProgressBar? = null
     private var langChips: Map<String, TextView> = emptyMap()
 
     private val reloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == CanarinhoEngineManager.ACTION_RELOAD_ENGINE) {
-                syncLanguageChips()
-                ensureEngineLoaded(forceReload = true)
+            when (intent?.action) {
+                CanarinhoEngineManager.ACTION_RELOAD_ENGINE -> {
+                    syncLanguageChips()
+                    syncAutoReturnButton()
+                    ensureEngineLoaded(forceReload = true)
+                }
+                CanarinhoEngineManager.ACTION_UPDATE_UI -> {
+                    syncAutoReturnButton()
+                }
             }
         }
     }
@@ -60,7 +72,10 @@ class CanarinhoInputMethodService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
-        val filter = IntentFilter(CanarinhoEngineManager.ACTION_RELOAD_ENGINE)
+        val filter = IntentFilter().apply {
+            addAction(CanarinhoEngineManager.ACTION_RELOAD_ENGINE)
+            addAction(CanarinhoEngineManager.ACTION_UPDATE_UI)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(reloadReceiver, filter, RECEIVER_NOT_EXPORTED)
         } else {
@@ -77,10 +92,12 @@ class CanarinhoInputMethodService : InputMethodService() {
         txtStatus = root.findViewById(R.id.txt_ime_status)
         txtHint = root.findViewById(R.id.txt_ime_hint)
         eqView = root.findViewById<EqualizerView>(R.id.ime_equalizer).apply {
-            setBarCount(9)
-            setBarColor(Color.parseColor("#4A5068"))
+            setBarCount(13)
+            useDelicateSpectrumGradient()
         }
         btnRecord = root.findViewById(R.id.btn_ime_record)
+        btnCancel = root.findViewById(R.id.btn_ime_cancel)
+        btnAutoReturn = root.findViewById(R.id.btn_ime_auto_return)
         progressBar = root.findViewById(R.id.ime_progress)
 
         langChips = mapOf(
@@ -92,15 +109,41 @@ class CanarinhoInputMethodService : InputMethodService() {
 
         langChips.forEach { (code, chip) ->
             chip.setOnClickListener {
-                if (isRecording || isProcessing) return@setOnClickListener
+                if (isProcessing) return@setOnClickListener
                 selectLanguage(code)
             }
         }
 
         btnRecord?.setOnClickListener { toggleRecording() }
 
+        btnCancel?.setOnClickListener {
+            if (isRecording) {
+                cancelRecordingSilently()
+                vibrate(18)
+                if (isAutoReturnEnabled()) {
+                    trySwitchToPreviousKeyboardOnly()
+                } else {
+                    txtHint?.text = "Cancelado • toque para ditar"
+                }
+            }
+        }
+
+        btnAutoReturn?.setOnClickListener {
+            val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            val newVal = !isAutoReturnEnabled()
+            prefs.edit().putBoolean(KEY_AUTO_RETURN, newVal).apply()
+            syncAutoReturnButton()
+            vibrate(15)
+            Toast.makeText(
+                this,
+                if (newVal) "Retorno automático ao teclado ativado" else "Retorno automático desativado",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
         root.findViewById<View>(R.id.btn_ime_switch).setOnClickListener {
-            switchKeyboard()
+            if (isRecording) cancelRecordingSilently()
+            switchKeyboard(allowPickerFallback = true)
         }
 
         root.findViewById<View>(R.id.btn_ime_space).setOnClickListener {
@@ -119,6 +162,7 @@ class CanarinhoInputMethodService : InputMethodService() {
         }
 
         syncLanguageChips()
+        syncAutoReturnButton()
         ensureEngineLoaded(forceReload = false)
         return root
     }
@@ -126,24 +170,64 @@ class CanarinhoInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         syncLanguageChips()
+        syncAutoReturnButton()
+
+        if (!restarting) {
+            hasAutoStartedForView = false
+        }
+
+        if (isRecording || isProcessing) return
+
+        val shouldAutoRecord = isAutoRecordEnabled() && !hasAutoStartedForView
         if (!CanarinhoEngineManager.isReady()) {
+            pendingAutoRecord = shouldAutoRecord
             ensureEngineLoaded(forceReload = false)
+        } else if (shouldAutoRecord) {
+            hasAutoStartedForView = true
+            tryStartRecording(fromAutoStart = true)
         }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        pendingAutoRecord = false
+        hasAutoStartedForView = false
         if (isRecording) {
             cancelRecordingSilently()
         }
     }
 
+    private fun isAutoRecordEnabled(): Boolean {
+        return getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_RECORD, true)
+    }
+
+    private fun isAutoReturnEnabled(): Boolean {
+        return getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_RETURN, true)
+    }
+
+    private fun syncAutoReturnButton() {
+        val enabled = isAutoReturnEnabled()
+        btnAutoReturn?.setBackgroundResource(
+            if (enabled) R.drawable.bg_ime_chip_active else R.drawable.bg_ime_action_btn
+        )
+        btnAutoReturn?.setTextColor(
+            if (enabled) Color.WHITE else Color.parseColor("#8D93AA")
+        )
+    }
+
     private fun selectLanguage(code: String) {
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         if (prefs.getString("language_code", "pt") == code) return
+        val wasRecording = isRecording
+        if (wasRecording) {
+            cancelRecordingSilently()
+        }
         prefs.edit().putString("language_code", code).apply()
         vibrate(20)
         syncLanguageChips()
+        pendingAutoRecord = wasRecording || isAutoRecordEnabled()
         sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
         ensureEngineLoaded(forceReload = true)
     }
@@ -168,15 +252,21 @@ class CanarinhoInputMethodService : InputMethodService() {
             when (val result = CanarinhoEngineManager.getOrLoad(this@CanarinhoInputMethodService, forceReload)) {
                 is CanarinhoEngineManager.LoadResult.Ready -> {
                     txtStatus?.text = "Pronto • ${result.modelType.uppercase()} (${result.languageCode.uppercase()})"
-                    if (!isRecording && !isProcessing) {
+                    if (pendingAutoRecord && isInputViewShown && !isRecording && !isProcessing) {
+                        pendingAutoRecord = false
+                        hasAutoStartedForView = true
+                        tryStartRecording(fromAutoStart = true)
+                    } else if (!isRecording && !isProcessing) {
                         txtHint?.text = "Toque para ditar"
                     }
                 }
                 is CanarinhoEngineManager.LoadResult.MissingModel -> {
+                    pendingAutoRecord = false
                     txtStatus?.text = "Modelo ${result.modelType.uppercase()} não instalado"
                     txtHint?.text = "Abra o app Canarinho para baixar o modelo"
                 }
                 is CanarinhoEngineManager.LoadResult.Error -> {
+                    pendingAutoRecord = false
                     txtStatus?.text = "Erro ao carregar modelo"
                     txtHint?.text = result.message
                 }
@@ -186,38 +276,50 @@ class CanarinhoInputMethodService : InputMethodService() {
 
     private fun toggleRecording() {
         if (isProcessing) return
+        if (!isRecording) {
+            tryStartRecording(fromAutoStart = false)
+        } else {
+            vibrate(25)
+            stopRecordingAndCommit()
+        }
+    }
 
+    private fun tryStartRecording(fromAutoStart: Boolean) {
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
-            Toast.makeText(this, "Permita o microfone no app Canarinho.", Toast.LENGTH_SHORT).show()
-            val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(intent)
+            if (!fromAutoStart) {
+                Toast.makeText(this, "Permita o microfone no app Canarinho.", Toast.LENGTH_SHORT).show()
+                val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+            } else {
+                txtHint?.text = "Permita o microfone no app Canarinho"
+            }
             return
         }
 
         if (!CanarinhoEngineManager.isReady()) {
-            Toast.makeText(this, "Modelo não carregado. Baixe-o no app Canarinho.", Toast.LENGTH_SHORT).show()
+            if (!fromAutoStart) {
+                Toast.makeText(this, "Modelo não carregado. Baixe-o no app Canarinho.", Toast.LENGTH_SHORT).show()
+            }
+            pendingAutoRecord = true
             ensureEngineLoaded(forceReload = false)
             return
         }
 
-        vibrate(35)
-        if (!isRecording) {
-            startRecording()
-        } else {
-            stopRecordingAndCommit()
-        }
+        vibrate(20)
+        startRecording()
     }
 
     private fun startRecording() {
         isRecording = true
         btnRecord?.setBackgroundResource(R.drawable.bg_ime_record_active)
         btnRecord?.setImageResource(R.drawable.ic_stop_square)
-        txtHint?.text = "Ouvindo... toque para parar"
+        btnCancel?.visibility = View.VISIBLE
+        txtHint?.text = "Ouvindo... toque para inserir"
 
         eqView?.let { eq ->
-            eq.setBarColor(Color.parseColor("#FF4B4B"))
+            eq.useDelicateSpectrumGradient()
             eq.startAnimation()
         }
 
@@ -238,7 +340,7 @@ class CanarinhoInputMethodService : InputMethodService() {
         eqFeedJob?.cancel()
 
         eqView?.stopAnimation()
-        eqView?.setBarColor(Color.parseColor("#4A5068"))
+        btnCancel?.visibility = View.INVISIBLE
         btnRecord?.visibility = View.INVISIBLE
         progressBar?.visibility = View.VISIBLE
         txtHint?.text = "Transcrevendo offline..."
@@ -253,8 +355,18 @@ class CanarinhoInputMethodService : InputMethodService() {
                     samples = samples,
                     targetPackageName = targetPkg
                 )
-                commitTranscribedText(finalText)
-                txtHint?.text = if (finalText.isBlank()) "Nenhuma fala detectada" else "Toque para ditar"
+                if (finalText.isNotBlank()) {
+                    val committed = commitTranscribedText(finalText)
+                    copyToClipboard(finalText)
+                    vibrate(25)
+                    txtHint?.text = if (committed) "Inserido e copiado ✓" else "Copiado para a área de transferência"
+                    if (committed && isAutoReturnEnabled()) {
+                        delay(120)
+                        trySwitchToPreviousKeyboardOnly()
+                    }
+                } else {
+                    txtHint?.text = "Nenhuma fala detectada • toque para ditar"
+                }
             } catch (e: Exception) {
                 txtHint?.text = "Erro na transcrição"
             } finally {
@@ -271,15 +383,10 @@ class CanarinhoInputMethodService : InputMethodService() {
         isRecording = false
         eqFeedJob?.cancel()
         eqView?.stopAnimation()
-        eqView?.setBarColor(Color.parseColor("#4A5068"))
+        btnCancel?.visibility = View.INVISIBLE
         btnRecord?.setBackgroundResource(R.drawable.bg_ime_record_idle)
         btnRecord?.setImageResource(android.R.drawable.ic_btn_speak_now)
-        serviceScope.launch {
-            try {
-                recorder.stopAndGetFloatSamples()
-            } catch (_: Exception) {
-            }
-        }
+        recorder.forceStop()
     }
 
     private fun commitTranscribedText(text: String): Boolean {
@@ -290,8 +397,16 @@ class CanarinhoInputMethodService : InputMethodService() {
         return ic.commitText(prefix + text, 1)
     }
 
-    private fun switchKeyboard() {
-        val switched = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    private fun copyToClipboard(text: String) {
+        try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", text))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun trySwitchToPreviousKeyboardOnly(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 switchToPreviousInputMethod()
             } catch (_: Exception) {
@@ -300,7 +415,11 @@ class CanarinhoInputMethodService : InputMethodService() {
         } else {
             false
         }
-        if (!switched) {
+    }
+
+    private fun switchKeyboard(allowPickerFallback: Boolean) {
+        val switched = trySwitchToPreviousKeyboardOnly()
+        if (!switched && allowPickerFallback) {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
@@ -330,12 +449,14 @@ class CanarinhoInputMethodService : InputMethodService() {
     }
 
     companion object {
+        const val KEY_AUTO_RECORD = "ime_auto_record"
+        const val KEY_AUTO_RETURN = "ime_auto_return"
+
         @Volatile
         private var activeInstance: CanarinhoInputMethodService? = null
 
         fun tryCommitText(text: String): Boolean {
             val service = activeInstance ?: return false
-            if (!service.isInputViewShown) return false
             return service.commitTranscribedText(text)
         }
     }

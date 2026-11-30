@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.pcestari.flowlocal.ai.CanarinhoEngineManager
 import com.pcestari.flowlocal.ai.WhisperEngine
+import com.pcestari.flowlocal.service.CanarinhoInputMethodService
 import com.pcestari.flowlocal.service.FloatingPillService
 import com.pcestari.flowlocal.util.HardwareProfiler
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,8 @@ class MainActivity : AppCompatActivity() {
     private var updatingSwitchProgrammatically = false
 
     private lateinit var switchFloatingPill: SwitchMaterial
+    private lateinit var switchAutoRecord: SwitchMaterial
+    private lateinit var switchAutoReturn: SwitchMaterial
     private lateinit var txtPillStatus: TextView
     private lateinit var btnPermMic: Button
     private lateinit var btnEnableIme: Button
@@ -92,7 +95,21 @@ class MainActivity : AppCompatActivity() {
             "Chip: ${hw.socName} • ${hw.cpuCores} núcleos • ${hw.ramGb} GB RAM (${hw.optimalThreads} threads)"
 
         switchFloatingPill = findViewById(R.id.switch_floating_pill)
+        switchAutoRecord = findViewById(R.id.switch_auto_record)
+        switchAutoReturn = findViewById(R.id.switch_auto_return)
         txtPillStatus = findViewById(R.id.txt_pill_status)
+
+        switchAutoRecord.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RECORD, true)
+        switchAutoReturn.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RETURN, true)
+
+        switchAutoRecord.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(CanarinhoInputMethodService.KEY_AUTO_RECORD, isChecked).apply()
+        }
+
+        switchAutoReturn.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(CanarinhoInputMethodService.KEY_AUTO_RETURN, isChecked).apply()
+            sendBroadcast(Intent(CanarinhoEngineManager.ACTION_UPDATE_UI).setPackage(packageName))
+        }
         btnPermMic = findViewById(R.id.btn_perm_mic)
         btnEnableIme = findViewById(R.id.btn_enable_ime)
         val btnSelectIme = findViewById<Button>(R.id.btn_select_ime)
@@ -239,6 +256,8 @@ class MainActivity : AppCompatActivity() {
         refreshModelStatus()
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
+        switchAutoRecord.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RECORD, true)
+        switchAutoReturn.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RETURN, true)
 
         val hasMic = hasMicPermission()
         val hasOverlay = Settings.canDrawOverlays(this)

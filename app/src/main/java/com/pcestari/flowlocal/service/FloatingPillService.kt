@@ -29,7 +29,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -238,21 +238,29 @@ class FloatingPillService : Service() {
                 sizePx,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
                 x = 24
                 y = 80
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    fitInsetsTypes = 0
+                }
             }
             view.alpha = (alphaPct / 100f).coerceIn(0.2f, 1.0f)
 
-            val btnMic = view.findViewById<ImageButton>(R.id.btn_mic)
-            val eqView = view.findViewById<EqualizerView>(R.id.equalizer_view)
+            val btnMic = view.findViewById<ImageView>(R.id.btn_mic)
+            val eqView = view.findViewById<EqualizerView>(R.id.equalizer_view).apply {
+                setBarCount(7)
+                useDelicateSpectrumGradient()
+            }
             val progress = view.findViewById<ProgressBar>(R.id.progress_processing)
 
             setupDragAndClick(view, params) {
-                toggleRecording(btnMic, eqView, progress)
+                toggleRecording(view, btnMic, eqView, progress)
             }
 
             windowManager.addView(view, params)
@@ -265,7 +273,12 @@ class FloatingPillService : Service() {
         }
     }
 
-    private fun toggleRecording(btnMic: ImageButton, eqView: EqualizerView, progress: ProgressBar) {
+    private fun toggleRecording(
+        pillRoot: View,
+        btnMic: ImageView,
+        eqView: EqualizerView,
+        progress: ProgressBar
+    ) {
         if (isProcessing) return
 
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
@@ -281,9 +294,10 @@ class FloatingPillService : Service() {
             return
         }
 
-        vibrate(35)
+        vibrate(25)
         if (!isRecording) {
             isRecording = true
+            pillRoot.setBackgroundResource(R.drawable.bg_pill_listening)
             btnMic.visibility = View.GONE
             eqView.visibility = View.VISIBLE
             eqView.startAnimation()
@@ -302,6 +316,7 @@ class FloatingPillService : Service() {
             eqFeedJob?.cancel()
             eqView.stopAnimation()
             eqView.visibility = View.GONE
+            pillRoot.setBackgroundResource(R.drawable.bg_pill)
             progress.visibility = View.VISIBLE
 
             serviceScope.launch {
@@ -351,6 +366,7 @@ class FloatingPillService : Service() {
         var initialY = 0
         var initialTouchX = 0f
         var initialTouchY = 0f
+        var isDragging = false
         val listener = View.OnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -358,19 +374,27 @@ class FloatingPillService : Service() {
                     initialY = params.y
                     initialTouchX = event.rawX
                     initialTouchY = event.rawY
+                    isDragging = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = initialX - (event.rawX - initialTouchX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
-                    try {
-                        windowManager.updateViewLayout(container, params)
-                    } catch (_: Exception) {
+                    val dx = event.rawX - initialTouchX
+                    val dy = event.rawY - initialTouchY
+                    if (!isDragging && (abs(dx) > 14f || abs(dy) > 14f)) {
+                        isDragging = true
+                    }
+                    if (isDragging) {
+                        params.x = initialX - dx.toInt()
+                        params.y = initialY + dy.toInt()
+                        try {
+                            windowManager.updateViewLayout(container, params)
+                        } catch (_: Exception) {
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (abs(event.rawX - initialTouchX) <= 14 && abs(event.rawY - initialTouchY) <= 14) {
+                    if (!isDragging) {
                         onClick()
                     }
                     true
@@ -379,8 +403,6 @@ class FloatingPillService : Service() {
             }
         }
         container.setOnTouchListener(listener)
-        container.findViewById<View>(R.id.btn_mic).setOnTouchListener(listener)
-        container.findViewById<View>(R.id.equalizer_view).setOnTouchListener(listener)
     }
 
     private fun vibrate(ms: Long) {

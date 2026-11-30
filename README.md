@@ -28,10 +28,10 @@ Nenhum dado de áudio é enviado para servidores externos: todo o processamento 
   - Pode ser ativado/desativado diretamente na tela inicial do app **ou** pelo bloco **Pílula Canarinho** nas Configurações Rápidas do Android.
   - Aparece sobre qualquer app usando apenas `SYSTEM_ALERT_WINDOW` (sem acessibilidade) — funciona quer o Canarinho seja o teclado padrão ou não (ex.: usando Gboard ou Teclado Samsung).
   - Copia automaticamente a transcrição para a área de transferência (e insere direto se o teclado Canarinho estiver ativo).
-- **Teclado de Voz Integrado (`CanarinhoInputMethodService` — Opcional):**
-  - Inserção direta de texto em qualquer campo via `InputConnection.commitText()`.
-  - Equalizador em tempo real a **60 FPS** reativo à amplitude da voz.
-  - Botão dedicado de gravar/parar, seletor rápido de idioma (`PT`, `EN`, `ES`, `AUTO`) e barra utilitária (`⌨ Teclado`, `Espaço`, `⌫`, `↵ Enviar`).
+- **Teclado de Voz Integrado (`CanarinhoInputMethodService` — Fluxo rápido estilo FUTO/Wispr):**
+  - **Auto-gravação ao abrir** + **inserção direta** no campo de texto via `InputConnection.commitText()` + cópia automática para a área de transferência + **retorno automático ao teclado anterior** (Gboard/Samsung) assim que termina.
+  - Espectro de áudio delicado em tempo real a **60 FPS** reativo à amplitude da voz.
+  - Botão de gravar/parar, botão cancelar (`✕`), toggle rápido de retorno automático (`↩`), seletor rápido de idioma (`PT`, `EN`, `ES`, `AUTO`) e barra utilitária (`⌨ Teclado`, `Espaço`, `⌫`, `↵ Enviar`).
 - **Armazenamento Seguro de Modelos:** Modelos Whisper INT8 baixados diretamente pelo app para o diretório privado externo (`context.getExternalFilesDir("models")`), sem exigir permissão de armazenamento:
   - **Whisper Small (~240 MB):** Baixa latência, ideal para respostas rápidas e aparelhos intermediários.
   - **Whisper Turbo (~800 MB):** Máxima precisão de pontuação e vocabulário, recomendado para chips topo de linha.
@@ -91,10 +91,10 @@ No audio data ever leaves your phone: all speech recognition runs locally on CPU
   - Toggle directly from the main app screen **or** from the **Pílula Canarinho** Quick Settings tile.
   - Uses only `SYSTEM_ALERT_WINDOW` (no Accessibility) — works whether Canarinho is your default keyboard or not (Gboard, Samsung Keyboard, etc.).
   - Automatically copies transcribed text to the clipboard (or commits directly if the Canarinho voice keyboard is active).
-- **Built-in Voice Keyboard (`CanarinhoInputMethodService` — Optional):**
-  - Direct text insertion into any text field via `InputConnection.commitText()`.
-  - Real-time **60 FPS** voice-reactive equalizer (`EqualizerView`).
-  - Record/Stop toggle, quick language chips (`PT`, `EN`, `ES`, `AUTO`), and quick utility keys (`⌨ Keyboard`, `Space`, `⌫`, `↵ Send`).
+- **Built-in Voice Keyboard (`CanarinhoInputMethodService` — Fast FUTO/Wispr-style flow):**
+  - **Auto-record on open** + **direct text insertion** via `InputConnection.commitText()` + clipboard backup + **automatic return to the previous keyboard** (Gboard/Samsung) once done.
+  - Delicate real-time **60 FPS** voice-reactive audio spectrum (`EqualizerView`).
+  - Record/Stop toggle, cancel (`✕`), quick auto-return toggle (`↩`), quick language chips (`PT`, `EN`, `ES`, `AUTO`), and utility keys (`⌨ Keyboard`, `Space`, `⌫`, `↵ Send`).
 - **Scoped Model Storage:** Downloads Whisper INT8 models directly into app-scoped external storage (`context.getExternalFilesDir("models")`) with zero storage permissions required:
   - **Whisper Small (~240 MB):** Low latency, ideal for fast replies and mid-range devices.
   - **Whisper Turbo (~800 MB):** Higher punctuation and vocabulary accuracy for flagship SoCs.
