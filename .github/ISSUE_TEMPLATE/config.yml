@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🛡️ Relatar Vulnerabilidade de Segurança (Privado) / Report a Security Vulnerability (Private)
+    url: https://github.com/paulohcprado/canarinho/security/advisories/new
+    about: Não abra Issue pública para falhas de segurança ou privacidade — use o canal privado oficial. / Do not open a public issue for security flaws — use Private Vulnerability Reporting.
+  - name: 📖 Documentação & FAQ (Wiki) / Documentation & FAQ (Wiki)
+    url: https://github.com/paulohcprado/canarinho/wiki
+    about: Consulte dúvidas frequentes, arquitetura de modelos e Privacy by Design antes de abrir uma Issue. / Check FAQ, model architecture, and Privacy by Design docs first.

@@ -1,0 +1,80 @@
+name: 🐛 Relatar um Bug / Bug Report
+description: Reporte um erro ou comportamento inesperado no Canarinho / Report a bug or unexpected behavior
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o **Canarinho**! Preencha os campos abaixo (sem incluir dados pessoais sensíveis).
+        *Thank you for helping improve Canarinho! Please fill in the details below.*
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição do problema / Problem description
+      description: Descreva claramente o que aconteceu e o que você esperava. / Clearly describe what happened vs. expected behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir / Steps to reproduce
+      placeholder: |
+        1. Abrir o app Canarinho...
+        2. Tocar em...
+        3. Observar o erro...
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Versão do Canarinho / App version
+      placeholder: "v0.11-alpha"
+    validations:
+      required: true
+
+  - type: input
+    id: android_env
+    attributes:
+      label: Versão do Android e aparelho / Android version & device
+      placeholder: "Android 15 • 8 GB RAM"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: app_language
+    attributes:
+      label: Idioma selecionado / Selected language
+      options:
+        - Português (PT-BR)
+        - English (EN)
+        - Español (ES)
+        - Automático / Auto
+    validations:
+      required: true
+
+  - type: dropdown
+    id: speech_model
+    attributes:
+      label: Modelo de voz / Speech model
+      options:
+        - Whisper Turbo INT8
+        - Whisper Small INT8
+        - Automático / Híbrido (Small + Turbo)
+        - Nenhum / Not downloaded yet
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ai_refiner
+    attributes:
+      label: Corretor IA local / Local AI refiner
+      options:
+        - Desligado / Off
+        - Qwen 2.5 0.5B INT8
+        - Qwen 2.5 1.5B INT8
+    validations:
+      required: true

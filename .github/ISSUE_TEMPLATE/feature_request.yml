@@ -1,0 +1,28 @@
+name: ✨ Sugestão de Melhoria / Feature Request
+description: Proponha uma nova funcionalidade, idioma ou melhoria / Propose a new feature, language, or improvement
+title: "[FEAT] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual dor ou necessidade isso resolve? / What problem does this solve?
+      description: Descreva o contexto de uso. / Describe the user problem or use case.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta / Proposed solution
+      description: Como você imagina essa melhoria funcionando no app? / How would you like this to work?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Alinhamento com Privacy by Design / Privacy by Design alignment
+      options:
+        - label: Esta sugestão mantém processamento 100% local/offline e não exige Acessibilidade, telemetria ou permissões invasivas. / Keeps processing 100% local/offline with zero Accessibility, telemetry, or intrusive permissions.
+          required: true
