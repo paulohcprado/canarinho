@@ -30,13 +30,18 @@ A segurança e a privacidade (**Privacy by Design**) são pilares inegociáveis 
 
 ### Compromisso de resposta e divulgação responsável
 - **Confirmação inicial:** em até 72 horas.
-- **Avaliação e correção:** prioridade máxima para qualquer falha envolvendo microfone, permissões, armazenamento de modelos, vazamento de rede ou integridade de assinatura do APK.
+- **Avaliação e correção:** prioridade máxima para qualquer falha envolvendo microfone, permissões, armazenamento de modelos, tráfego de rede ou integridade de assinatura do APK.
 - **Transparência:** após a correção ser publicada, divulgaremos um *Security Advisory* transparente creditando quem reportou (se desejar).
 
-### Garantias arquiteturais de segurança
+### Garantias arquiteturais e controles automatizados de segurança
 - **Zero Acessibilidade:** nunca solicitamos `BIND_ACCESSIBILITY_SERVICE`.
 - **Zero Armazenamento Amplo:** nunca solicitamos `MANAGE_EXTERNAL_STORAGE` ou `READ_EXTERNAL_STORAGE`.
+- **Zero Backup em Nuvem:** `android:allowBackup="false"` com regras explícitas de exclusão em `data_extraction_rules.xml` e `backup_rules.xml`.
+- **Tráfego Estritamente HTTPS:** `network_security_config.xml` com `cleartextTrafficPermitted="false"` em todo o app.
+- **Isolamento de Componentes:** broadcasts internos registrados com `ContextCompat.RECEIVER_NOT_EXPORTED` e campo de contexto pessoal marcado com `importantForAutofill="no"`.
+- **Permissão `ACCESS_NETWORK_STATE`:** usada exclusivamente para verificar se o dispositivo está em Wi-Fi ilimitado ou dados móveis antes de baixar modelos (acionando confirmação dupla 2x e opção *Aguardar Wi-Fi*).
 - **Zero telemetria e zero envio de áudio:** o microfone é processado exclusivamente em memória RAM local e descartado após a transcrição.
+- **Verificação Contínua (DevSecOps):** CodeQL SAST (`java-kotlin`), Android CI com `lintDebug` e guardrails automáticos de manifesto, Dependabot Alerts/Updates e Secret Scanning ativos na aba **Security**.
 - **Assinatura de Release verificável (`v2`/`v3`):** todos os APKs oficiais são publicados apenas na aba [Releases](https://github.com/paulohcprado/canarinho/releases) deste repositório.
 
 ---
@@ -70,8 +75,13 @@ Security and **Privacy by Design** are non-negotiable foundations of **Canarinho
 - **Triage & fix:** highest priority for anything affecting microphone handling, permissions, model storage, unintended network activity, or APK signing integrity.
 - **Transparency:** once fixed, we publish a clear Security Advisory with optional credit to the reporter.
 
-### Core Architectural Security Guarantees
+### Architectural Security Guarantees & Automated Controls
 - **Zero Accessibility:** `BIND_ACCESSIBILITY_SERVICE` is never requested.
 - **Zero Broad Storage Access:** `MANAGE_EXTERNAL_STORAGE` and `READ_EXTERNAL_STORAGE` are never requested.
+- **Zero Cloud Backup:** `android:allowBackup="false"` enforced alongside explicit exclusion rules in `data_extraction_rules.xml` and `backup_rules.xml`.
+- **Strict HTTPS-Only Networking:** `network_security_config.xml` enforces `cleartextTrafficPermitted="false"` app-wide.
+- **Component Isolation:** internal broadcasts registered with `ContextCompat.RECEIVER_NOT_EXPORTED`, and personal vocabulary field protected with `importantForAutofill="no"`.
+- **`ACCESS_NETWORK_STATE` Scope:** used strictly to detect unmetered Wi-Fi vs. cellular/metered networks before downloading models (powering the 2-step mobile data confirmation and Wait-for-Wi-Fi queue).
 - **Zero telemetry & zero cloud audio:** microphone audio is processed strictly in volatile local RAM and discarded immediately after transcription.
+- **Continuous DevSecOps:** CodeQL SAST (`java-kotlin`), Android CI (`lintDebug` + automated manifest privacy guardrails), Dependabot Alerts/Updates, and Secret Scanning enabled in GitHub **Security**.
 - **Verifiable Release Signatures (`v2`/`v3`):** official APKs are distributed exclusively via this repository's [Releases](https://github.com/paulohcprado/canarinho/releases).
