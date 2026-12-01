@@ -7,7 +7,7 @@
 [![Pre-release](https://img.shields.io/badge/Pre--release-v0.11--alpha-FFD600)](https://github.com/paulohcprado/canarinho/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-[🇧🇷 Português](#-português) | [🇺🇸 English](#-english)
+[🇧🇷 Português](#-português) | [🇺🇸 English](#-english) | [📖 Wiki do Projeto](https://github.com/paulohcprado/canarinho/wiki) | [📝 Changelog](./CHANGELOG.md)
 
 ---
 
@@ -27,6 +27,7 @@ Nenhum dado de áudio ou texto é enviado para servidores externos: todo o recon
 - **Botão Flutuante Sob Demanda (`FloatingPillService` + `CanarinhoTileService`):**
   - Usa apenas `SYSTEM_ALERT_WINDOW`, sem interferir no seu teclado padrão (Gboard, Teclado Samsung, etc.) e sem derrubar o teclado ao tocar.
   - Pode ser ativado ou ocultado na tela inicial do app, pelo bloco **Pílula Canarinho** nas **Configurações Rápidas** do Android ou **segurando a pílula por ~1 segundo** para ocultar rapidamente.
+  - **Início automático após reiniciar (`BootReceiver`):** opção para reativar a pílula automaticamente com **atraso de 1 minuto (60 s)** após o celular ligar novamente.
   - **Fluxo Copiar + Enviar:** Ao finalizar a fala, o texto é copiado automaticamente para a área de transferência, salvo no card **Última Transcrição** no app e exibido em um **chip flutuante rápido** com prévia do texto + botões **Copiar** e **Enviar** (compartilhamento direto para qualquer app).
 - **Falas Longas Sem Corte (1 min, 5 min+):**
   - Gravação em buffers primitivos (`ShortArray`) para uso mínimo de memória sem travamentos.
@@ -36,7 +37,7 @@ Nenhum dado de áudio ou texto é enviado para servidores externos: todo o recon
 - **Animação de Processamento com Porcentagem em Tempo Real (`0%` → `100%`):**
   - Anel circular dourado (`ProcessingProgressView`) dentro da pílula exibindo em tempo real quanto falta para concluir tanto a transcrição Whisper quanto a revisão contextual por IA.
 - **Corretor Contextual Offline com IA Local (`TextRefinerEngine` + MediaPipe):**
-  - Valida o contexto da frase, corrige trocas fonéticas, pontuação, acentuação e hesitações **100% offline** usando modelos **Qwen 2.5 Instruct INT8** baixados direto pelo app:
+  - Valida o contexto da frase, corrige concordância, pontuação, acentuação, hesitações e trocas fonéticas **100% offline** usando `LlmInferenceSession` determinístico (`topK = 1`, `temperature = 0.05`) e **trava matemática de fidelidade** (impede alucinações ou fuga do que foi dito), com modelos **Qwen 2.5 Instruct INT8** baixados direto pelo app:
     - **Qwen 2.5 0.5B INT8 (~521 MB):** leve e rápido.
     - **Qwen 2.5 1.5B INT8 (~1.5 GB):** melhor compreensão contextual em português (ideal para aparelhos com 8–12 GB de RAM).
   - **Contexto / Termos Pessoais (opcional):** campo para informar nomes próprios, marcas ou termos técnicos frequentes (ex.: `GitHub, Antigravity, Nubank, Canarinho, release`) para correção fonética orientada ao seu vocabulário.

@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var updatingSwitchProgrammatically = false
 
     private lateinit var switchFloatingPill: SwitchMaterial
+    private lateinit var switchAutoStartBoot: SwitchMaterial
     private lateinit var switchAiRefiner: SwitchMaterial
     private lateinit var txtPillStatus: TextView
     private lateinit var txtLastTranscriptHeader: TextView
@@ -120,7 +121,13 @@ class MainActivity : AppCompatActivity() {
             "Chip: ${hw.socName} • ${hw.cpuCores} núcleos • ${hw.ramGb} GB RAM (${hw.optimalThreads} threads)"
 
         switchFloatingPill = findViewById(R.id.switch_floating_pill)
+        switchAutoStartBoot = findViewById(R.id.switch_auto_start_boot)
         txtPillStatus = findViewById(R.id.txt_pill_status)
+
+        switchAutoStartBoot.isChecked = prefs.getBoolean(CanarinhoEngineManager.KEY_AUTO_START_ON_BOOT, true)
+        switchAutoStartBoot.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(CanarinhoEngineManager.KEY_AUTO_START_ON_BOOT, isChecked).apply()
+        }
         txtLastTranscriptHeader = findViewById(R.id.txt_last_transcript_header)
         txtLastTranscript = findViewById(R.id.txt_last_transcript)
         btnCopyLast = findViewById(R.id.btn_copy_last)

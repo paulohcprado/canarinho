@@ -3,7 +3,12 @@ package com.pcestari.flowlocal.ai
 import android.content.Context
 import android.util.Log
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import java.io.File
+import java.text.Normalizer
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 class TextRefinerEngine(
     context: Context,
@@ -22,6 +27,7 @@ class TextRefinerEngine(
                     val options = LlmInference.LlmInferenceOptions.builder()
                         .setModelPath(modelPath)
                         .setMaxTokens(1024)
+                        .setMaxTopK(8)
                         .build()
                     llmInference = LlmInference.createFromOptions(context, options)
                     Log.i(TAG, "Local LLM refiner carregado: ${file.name}")
@@ -33,6 +39,7 @@ class TextRefinerEngine(
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun refine(
         rawTranscript: String,
         targetPackageName: String = "",
@@ -49,12 +56,12 @@ class TextRefinerEngine(
             return cleaned
         }
 
-        val segments = splitForLlm(cleaned, maxChars = 420)
+        val segments = splitForLlm(cleaned, maxChars = 320)
         val refinedParts = ArrayList<String>(segments.size)
 
         for ((idx, seg) in segments.withIndex()) {
             onProgress?.invoke(idx.toFloat() / segments.size.coerceAtLeast(1))
-            val out = refineSegmentWithLlm(engine, seg, targetPackageName, customContext)
+            val out = refineSegmentWithLlm(engine, seg, customContext)
             refinedParts.add(out)
         }
         onProgress?.invoke(1f)
@@ -64,57 +71,145 @@ class TextRefinerEngine(
     private fun refineSegmentWithLlm(
         engine: LlmInference,
         segment: String,
-        targetPackageName: String,
         customContext: String
     ): String {
-        val appHint = when {
-            targetPackageName.contains("whatsapp") || targetPackageName.contains("telegram") ->
-                "Estilo: mensagem natural de chat."
-            targetPackageName.contains("gm") || targetPackageName.contains("outlook") || targetPackageName.contains("teams") ->
-                "Estilo: mensagem profissional clara."
-            else -> "Estilo: texto natural bem pontuado em português."
-        }
-
         val vocabLine = if (customContext.isNotBlank()) {
-            "\nTermos/nomes que o usuário costuma citar (corrija foneticamente quando fizer sentido pelo contexto): ${customContext.trim()}."
+            "\nTermos corretos do usuário (use se aparecerem parecidos pelo som): ${customContext.trim()}."
         } else {
             ""
         }
 
+        // Plain clean few-shot prompt (no manual <|im_start|> tags — MediaPipe's .task bundle applies its own template)
         val prompt = """
-            <|im_start|>system
-            Você é um corretor de ditado por voz. Reescreva APENAS a transcrição corrigida, mantendo o mesmo significado.
-            Regras obrigatórias:
-            1. Corrija palavras trocadas por erro fonético usando o contexto da frase.
-            2. Corrija ortografia, acentuação, concordância e pontuação.
-            3. Remova hesitações, repetições e autocorreções faladas.
-            4. NUNCA responda ao texto, NUNCA adicione comentários, aspas ou explicações. Retorne SOMENTE o texto final corrigido.
-            $appHint$vocabLine
-            <|im_end|>
-            <|im_start|>user
-            $segment
-            <|im_end|>
-            <|im_start|>assistant
+Corrija APENAS ortografia, acentuação, pontuação, concordância e palavras trocadas pelo som no texto ditado.
+Mantenha EXATAMENTE as mesmas ideias e palavras do autor. Não responda, não resuma, não invente e não acrescente explicações.$vocabLine
+
+Texto: nos foi no mercado e comprou pao cafe
+Corrigido: Nós fomos no mercado e compramos pão e café.
+
+Texto: amanha eu vo subir a realize nova no guitrão
+Corrigido: Amanhã eu vou subir a release nova no GitHub.
+
+Texto: $segment
+Corrigido:
         """.trimIndent()
 
         return try {
-            val rawOut = engine.generateResponse(prompt)
+            val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
+                .setTopK(1)
+                .setTemperature(0.05f)
+                .setRandomSeed(42)
+                .build()
+
+            val rawResponse = LlmInferenceSession.createFromOptions(engine, sessionOptions).use { session ->
+                session.addQueryChunk(prompt)
+                session.generateResponse()
+            }
+
+            // Take only the first coherent answer line before any accidental extra example/commentary
+            val candidate = rawResponse
                 .replace("<|im_end|>", "")
                 .replace("<|endoftext|>", "")
-                .trim()
-                .removeSurrounding("\"")
-                .trim()
+                .lineSequence()
+                .map { it.trim() }
+                .firstOrNull { it.isNotEmpty() }
+                ?.removePrefix("Corrigido:")
+                ?.removePrefix("Saída:")
+                ?.trim()
+                ?.removeSurrounding("\"")
+                ?.trim()
+                ?: ""
 
-            // Guard against blank or runaway chatbot responses
-            val looksValid = rawOut.isNotBlank() &&
-                rawOut.length <= (segment.length * 2.2f + 40).toInt() &&
-                (segment.length < 25 || rawOut.length >= (segment.length * 0.35f).toInt())
-
-            if (looksValid) rawOut else segment
+            val faithful = isFaithfulEdit(segment, candidate)
+            Log.i(
+                TAG,
+                "Refiner faithful=$faithful | inLen=${segment.length} outLen=${candidate.length} | IN='$segment' -> OUT='$candidate'"
+            )
+            if (faithful) candidate else segment
         } catch (e: Exception) {
             Log.e(TAG, "Erro na inferência do corretor local", e)
             segment
         }
+    }
+
+    /**
+     * Strict mathematical faithfulness guard:
+     * ensures the local LLM ONLY performed minor spelling, agreement, accent, punctuation,
+     * or phonetic word fixes — and NEVER answered, summarized, or drifted out of context.
+     */
+    private fun isFaithfulEdit(original: String, candidate: String): Boolean {
+        if (candidate.isBlank()) return false
+
+        val normOrig = normalizeForComparison(original)
+        val normCand = normalizeForComparison(candidate)
+        if (normOrig.isEmpty() || normCand.isEmpty()) return false
+        if (normOrig == normCand) return true
+
+        val origWords = normOrig.split(' ').filter { it.isNotEmpty() }
+        val candWords = normCand.split(' ').filter { it.isNotEmpty() }
+        if (origWords.isEmpty() || candWords.isEmpty()) return false
+
+        // Reject if word count drifted noticeably (hallucinated additions or dropped clauses)
+        val wordRatio = candWords.size.toFloat() / origWords.size.toFloat()
+        if (origWords.size >= 4 && (wordRatio < 0.72f || wordRatio > 1.30f)) {
+            return false
+        }
+        if (origWords.size < 4 && abs(candWords.size - origWords.size) > 2) {
+            return false
+        }
+
+        // Character-level normalized Levenshtein similarity must stay >= 0.68
+        val maxLen = max(normOrig.length, normCand.length)
+        val charDist = levenshtein(normOrig, normCand)
+        val charSimilarity = 1.0f - (charDist.toFloat() / maxLen.toFloat())
+        if (charSimilarity < 0.68f) {
+            return false
+        }
+
+        // At least 60% of original words must remain closely matched in the output
+        var preserved = 0
+        for (ow in origWords) {
+            val matched = candWords.any { cw ->
+                cw == ow || (ow.length >= 4 && cw.length >= 4 && levenshtein(ow, cw) <= 2)
+            }
+            if (matched) preserved++
+        }
+        val preservationRatio = preserved.toFloat() / origWords.size.toFloat()
+        return preservationRatio >= 0.60f
+    }
+
+    private fun normalizeForComparison(s: String): String {
+        val decomposed = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
+        return decomposed
+            .replace(Regex("""\p{InCombiningDiacriticalMarks}+"""), "")
+            .replace(Regex("""[^\p{L}\p{N}\s]"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+    }
+
+    private fun levenshtein(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+
+        var prev = IntArray(b.length + 1) { it }
+        var curr = IntArray(b.length + 1)
+
+        for (i in 1..a.length) {
+            curr[0] = i
+            val ca = a[i - 1]
+            for (j in 1..b.length) {
+                val cost = if (ca == b[j - 1]) 0 else 1
+                curr[j] = min(
+                    min(curr[j - 1] + 1, prev[j] + 1),
+                    prev[j - 1] + cost
+                )
+            }
+            val tmp = prev
+            prev = curr
+            curr = tmp
+        }
+        return prev[b.length]
     }
 
     private fun splitForLlm(text: String, maxChars: Int): List<String> {
@@ -129,7 +224,6 @@ class TextRefinerEngine(
                 current.clear()
             }
             if (sentence.length > maxChars) {
-                // Split very long unpunctuated speech on word boundaries
                 var start = 0
                 while (start < sentence.length) {
                     var end = (start + maxChars).coerceAtMost(sentence.length)
