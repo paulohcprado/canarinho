@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 object CanarinhoEngineManager {
     private const val TAG = "CanarinhoEngine"
@@ -15,6 +16,22 @@ object CanarinhoEngineManager {
     const val ACTION_RELOAD_ENGINE = "com.pcestari.flowlocal.RELOAD_ENGINE"
     const val ACTION_UPDATE_UI = "com.pcestari.flowlocal.UPDATE_UI"
     const val ACTION_PILL_STATE_CHANGED = "com.pcestari.flowlocal.PILL_STATE_CHANGED"
+    const val ACTION_LAST_TRANSCRIPT_UPDATED = "com.pcestari.flowlocal.LAST_TRANSCRIPT_UPDATED"
+    const val KEY_LAST_TRANSCRIPT = "last_transcript"
+    const val KEY_LAST_MODEL_USED = "last_model_used"
+    const val KEY_AI_REFINER_ENABLED = "ai_refiner_enabled"
+    const val KEY_REFINER_VARIANT = "refiner_variant"
+    const val KEY_CUSTOM_CONTEXT = "custom_context"
+
+    const val MODEL_SMALL = "small"
+    const val MODEL_TURBO = "turbo"
+    const val MODEL_AUTO = "auto"
+
+    data class TranscriptionResult(
+        val text: String,
+        val modelUsed: String,
+        val durationSec: Float
+    )
 
     sealed class LoadResult {
         data class Ready(
@@ -28,59 +45,91 @@ object CanarinhoEngineManager {
     }
 
     private val mutex = Mutex()
-    @Volatile private var whisperEngine: WhisperEngine? = null
+    @Volatile private var smallEngine: WhisperEngine? = null
+    @Volatile private var turboEngine: WhisperEngine? = null
     @Volatile private var refinerEngine: TextRefinerEngine? = null
-    @Volatile private var loadedModelType: String? = null
+    @Volatile private var loadedMode: String? = null
     @Volatile private var loadedLanguageCode: String? = null
     @Volatile private var loadedThreads: Int = 0
 
-    fun isReady(): Boolean = whisperEngine != null
+    fun isReady(): Boolean = smallEngine != null || turboEngine != null
 
     suspend fun getOrLoad(context: Context, forceReload: Boolean = false): LoadResult {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val hw = HardwareProfiler.analyze(appContext)
-        val modelType = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
+        val requestedMode = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
         val langCode = prefs.getString("language_code", "pt") ?: "pt"
+        val aiRefinerEnabled = prefs.getBoolean(KEY_AI_REFINER_ENABLED, true)
+        val refinerVariant = prefs.getString(KEY_REFINER_VARIANT, TextRefinerEngine.REFINER_QWEN_05B)
+            ?: TextRefinerEngine.REFINER_QWEN_05B
 
         return mutex.withLock {
+            val hasSmall = WhisperEngine.isModelInstalled(appContext, MODEL_SMALL)
+            val hasTurbo = WhisperEngine.isModelInstalled(appContext, MODEL_TURBO)
+            val desiredRefinerPath = if (aiRefinerEnabled) {
+                TextRefinerEngine.resolveInstalledModelFile(appContext, refinerVariant)?.absolutePath ?: ""
+            } else {
+                ""
+            }
+            val refinerMatches = (refinerEngine != null && refinerEngine?.loadedModelPath == desiredRefinerPath)
+
             if (!forceReload &&
-                whisperEngine != null &&
-                loadedModelType == modelType &&
-                loadedLanguageCode == langCode
+                loadedMode == requestedMode &&
+                loadedLanguageCode == langCode &&
+                isReady() &&
+                refinerMatches
             ) {
-                return@withLock LoadResult.Ready(modelType, langCode, loadedThreads)
+                return@withLock LoadResult.Ready(requestedMode, langCode, loadedThreads)
             }
 
-            if (!WhisperEngine.isModelInstalled(appContext, modelType)) {
-                whisperEngine?.release()
-                whisperEngine = null
-                loadedModelType = null
-                loadedLanguageCode = null
-                return@withLock LoadResult.MissingModel(modelType)
+            if (forceReload || loadedLanguageCode != langCode) {
+                releaseWhisperEngines()
             }
 
             withContext(Dispatchers.IO) {
                 try {
-                    whisperEngine?.release()
-                    whisperEngine = null
+                    when (requestedMode) {
+                        MODEL_SMALL -> {
+                            if (!hasSmall) return@withContext LoadResult.MissingModel(MODEL_SMALL)
+                            turboEngine?.release()
+                            turboEngine = null
+                            if (smallEngine == null) {
+                                smallEngine = WhisperEngine(appContext, MODEL_SMALL, hw.optimalThreads, langCode)
+                            }
+                        }
+                        MODEL_TURBO -> {
+                            if (!hasTurbo) return@withContext LoadResult.MissingModel(MODEL_TURBO)
+                            smallEngine?.release()
+                            smallEngine = null
+                            if (turboEngine == null) {
+                                turboEngine = WhisperEngine(appContext, MODEL_TURBO, hw.optimalThreads, langCode)
+                            }
+                        }
+                        else -> {
+                            if (!hasSmall && !hasTurbo) {
+                                return@withContext LoadResult.MissingModel(MODEL_AUTO)
+                            }
+                            val canKeepBothInRam = hw.ramGb >= 8
+                            if (hasSmall && smallEngine == null && (canKeepBothInRam || !hasTurbo)) {
+                                smallEngine = WhisperEngine(appContext, MODEL_SMALL, hw.optimalThreads, langCode)
+                            }
+                            if (hasTurbo && turboEngine == null && (canKeepBothInRam || !hasSmall)) {
+                                turboEngine = WhisperEngine(appContext, MODEL_TURBO, hw.optimalThreads, langCode)
+                            }
+                        }
+                    }
 
-                    val engine = WhisperEngine(
-                        context = appContext,
-                        modelType = modelType,
-                        numThreads = hw.optimalThreads,
-                        languageCode = langCode
-                    )
-                    whisperEngine = engine
-                    loadedModelType = modelType
+                    loadedMode = requestedMode
                     loadedLanguageCode = langCode
                     loadedThreads = hw.optimalThreads
 
-                    if (refinerEngine == null) {
-                        refinerEngine = TextRefinerEngine(appContext)
+                    if (!refinerMatches || forceReload) {
+                        refinerEngine?.release()
+                        refinerEngine = TextRefinerEngine(appContext, desiredRefinerPath)
                     }
 
-                    LoadResult.Ready(modelType, langCode, hw.optimalThreads)
+                    LoadResult.Ready(requestedMode, langCode, hw.optimalThreads)
                 } catch (e: Exception) {
                     Log.e(TAG, "Erro ao inicializar WhisperEngine", e)
                     LoadResult.Error(e.message ?: "Erro desconhecido ao carregar modelo")
@@ -89,30 +138,173 @@ object CanarinhoEngineManager {
         }
     }
 
-    suspend fun transcribe(
+    /**
+     * In hybrid Auto mode, routes only very short, single-burst utterances (<= 3.5s) to Small,
+     * preferring Turbo for everything longer or multi-clause to keep Portuguese accuracy high.
+     */
+    private fun shouldUseComplexModel(samples: FloatArray): Boolean {
+        val durationSec = samples.size / 16000f
+        if (durationSec > 3.5f) return true
+
+        val frameSize = 1600 // 100ms
+        var speechFrames = 0
+        var silenceRun = 0
+        var bursts = 0
+        var inSpeech = false
+
+        var pos = 0
+        while (pos + frameSize <= samples.size) {
+            var peak = 0f
+            for (i in pos until pos + frameSize) {
+                val a = abs(samples[i])
+                if (a > peak) peak = a
+            }
+            if (peak > 0.015f) {
+                speechFrames++
+                if (!inSpeech) {
+                    bursts++
+                    inSpeech = true
+                }
+                silenceRun = 0
+            } else {
+                silenceRun++
+                if (silenceRun >= 4) {
+                    inSpeech = false
+                }
+            }
+            pos += frameSize
+        }
+        val activeSpeechSec = speechFrames * 0.1f
+        return activeSpeechSec > 2.6f || bursts >= 2
+    }
+
+    private suspend fun pickEngineForAudio(
+        context: Context,
+        samples: FloatArray
+    ): Pair<WhisperEngine, String>? {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val hw = HardwareProfiler.analyze(appContext)
+        val mode = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
+        val langCode = prefs.getString("language_code", "pt") ?: "pt"
+
+        if (!isReady() || loadedMode != mode || loadedLanguageCode != langCode) {
+            if (getOrLoad(appContext, forceReload = false) !is LoadResult.Ready) {
+                return null
+            }
+        }
+
+        return mutex.withLock {
+            when (mode) {
+                MODEL_SMALL -> smallEngine?.let { it to MODEL_SMALL }
+                MODEL_TURBO -> turboEngine?.let { it to MODEL_TURBO }
+                else -> {
+                    val wantTurbo = shouldUseComplexModel(samples)
+                    val hasSmall = WhisperEngine.isModelInstalled(appContext, MODEL_SMALL)
+                    val hasTurbo = WhisperEngine.isModelInstalled(appContext, MODEL_TURBO)
+                    val targetModel = when {
+                        wantTurbo && hasTurbo -> MODEL_TURBO
+                        !wantTurbo && hasSmall -> MODEL_SMALL
+                        hasTurbo -> MODEL_TURBO
+                        hasSmall -> MODEL_SMALL
+                        else -> return@withLock null
+                    }
+
+                    if (targetModel == MODEL_TURBO && turboEngine == null) {
+                        withContext(Dispatchers.IO) {
+                            if (hw.ramGb < 8) {
+                                smallEngine?.release()
+                                smallEngine = null
+                            }
+                            turboEngine = WhisperEngine(appContext, MODEL_TURBO, hw.optimalThreads, langCode)
+                        }
+                    } else if (targetModel == MODEL_SMALL && smallEngine == null) {
+                        withContext(Dispatchers.IO) {
+                            if (hw.ramGb < 8) {
+                                turboEngine?.release()
+                                turboEngine = null
+                            }
+                            smallEngine = WhisperEngine(appContext, MODEL_SMALL, hw.optimalThreads, langCode)
+                        }
+                    }
+
+                    if (targetModel == MODEL_TURBO) {
+                        turboEngine?.let { it to MODEL_TURBO }
+                    } else {
+                        smallEngine?.let { it to MODEL_SMALL }
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun transcribeDetailed(
         context: Context,
         samples: FloatArray,
-        targetPackageName: String = ""
-    ): String {
-        val engine = whisperEngine ?: run {
-            when (getOrLoad(context, forceReload = false)) {
-                is LoadResult.Ready -> whisperEngine
-                else -> null
-            }
-        } ?: return ""
+        targetPackageName: String = "",
+        onProgress: ((Int) -> Unit)? = null
+    ): TranscriptionResult {
+        onProgress?.invoke(2)
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val aiRefinerEnabled = prefs.getBoolean(KEY_AI_REFINER_ENABLED, true)
+        val customContext = prefs.getString(KEY_CUSTOM_CONTEXT, "") ?: ""
+
+        val picked = pickEngineForAudio(appContext, samples)
+            ?: return TranscriptionResult("", "", samples.size / 16000f)
+        val (engine, baseModelUsed) = picked
+
+        val refiner = refinerEngine
+        val willRunLlm = aiRefinerEnabled && refiner?.isLlmLoaded == true
+        val whisperMaxPct = if (willRunLlm) 76 else 95
 
         return withContext(Dispatchers.Default) {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
             try {
-                val rawText = engine.transcribe(samples)
-                if (rawText.isBlank()) {
+                val rawText = engine.transcribe(samples) { pct ->
+                    val scaled = 2 + ((pct / 100f) * (whisperMaxPct - 2)).toInt()
+                    onProgress?.invoke(scaled.coerceIn(2, whisperMaxPct))
+                }
+                val finalText = if (rawText.isBlank()) {
                     ""
                 } else {
-                    refinerEngine?.refine(rawText, targetPackageName) ?: rawText
+                    onProgress?.invoke(whisperMaxPct + 2)
+                    refiner?.refine(
+                        rawTranscript = rawText,
+                        targetPackageName = targetPackageName,
+                        customContext = customContext,
+                        useLlm = willRunLlm
+                    ) { refinerFrac ->
+                        val pct = whisperMaxPct + 2 + ((99 - (whisperMaxPct + 2)) * refinerFrac).toInt()
+                        onProgress?.invoke(pct.coerceIn(whisperMaxPct + 2, 99))
+                    } ?: rawText
                 }
+                onProgress?.invoke(100)
+                val badge = if (willRunLlm && finalText.isNotBlank()) "$baseModelUsed+ia" else baseModelUsed
+                TranscriptionResult(
+                    text = finalText,
+                    modelUsed = badge,
+                    durationSec = samples.size / 16000f
+                )
             } finally {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT)
             }
         }
+    }
+
+    suspend fun transcribe(
+        context: Context,
+        samples: FloatArray,
+        targetPackageName: String = "",
+        onProgress: ((Int) -> Unit)? = null
+    ): String {
+        return transcribeDetailed(context, samples, targetPackageName, onProgress).text
+    }
+
+    private fun releaseWhisperEngines() {
+        smallEngine?.release()
+        smallEngine = null
+        turboEngine?.release()
+        turboEngine = null
     }
 }

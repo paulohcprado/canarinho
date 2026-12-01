@@ -2,6 +2,8 @@ package com.pcestari.flowlocal
 
 import android.Manifest
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -10,14 +12,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
-import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
@@ -25,10 +30,12 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.pcestari.flowlocal.ai.CanarinhoEngineManager
+import com.pcestari.flowlocal.ai.TextRefinerEngine
 import com.pcestari.flowlocal.ai.WhisperEngine
-import com.pcestari.flowlocal.service.CanarinhoInputMethodService
 import com.pcestari.flowlocal.service.FloatingPillService
 import com.pcestari.flowlocal.util.HardwareProfiler
 import kotlinx.coroutines.CoroutineScope
@@ -46,21 +53,29 @@ class MainActivity : AppCompatActivity() {
 
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var isDownloading = false
+    private var isDownloadingRefiner = false
     private var pendingStartPill = false
     private var updatingSwitchProgrammatically = false
 
     private lateinit var switchFloatingPill: SwitchMaterial
-    private lateinit var switchAutoRecord: SwitchMaterial
-    private lateinit var switchAutoReturn: SwitchMaterial
+    private lateinit var switchAiRefiner: SwitchMaterial
     private lateinit var txtPillStatus: TextView
+    private lateinit var txtLastTranscriptHeader: TextView
+    private lateinit var txtLastTranscript: TextView
+    private lateinit var btnCopyLast: Button
+    private lateinit var btnSendLast: Button
     private lateinit var btnPermMic: Button
-    private lateinit var btnEnableIme: Button
     private lateinit var btnPermOverlay: Button
     private lateinit var spinnerLang: Spinner
     private lateinit var rbSmall: RadioButton
     private lateinit var rbTurbo: RadioButton
+    private lateinit var rbAuto: RadioButton
     private lateinit var btnDownload: Button
     private lateinit var txtStatus: TextView
+    private lateinit var rbRefiner05b: RadioButton
+    private lateinit var rbRefiner15b: RadioButton
+    private lateinit var btnDownloadRefiner: Button
+    private lateinit var txtRefinerStatus: TextView
 
     private val languages = listOf(
         "Português (Rápido / Fixo)" to "pt",
@@ -69,10 +84,11 @@ class MainActivity : AppCompatActivity() {
         "Automático (Detecta idioma falado)" to "auto"
     )
 
-    private val pillStateReceiver = object : BroadcastReceiver() {
+    private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED) {
-                refreshPillSwitchUi()
+            when (intent?.action) {
+                CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED -> refreshPillSwitchUi()
+                CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED -> refreshLastTranscriptUi()
             }
         }
     }
@@ -80,6 +96,15 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        val mainScroll = findViewById<ScrollView>(R.id.main_scroll)
+        ViewCompat.setOnApplyWindowInsetsListener(mainScroll) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            windowInsets
+        }
 
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         val hw = HardwareProfiler.analyze(this)
@@ -95,24 +120,12 @@ class MainActivity : AppCompatActivity() {
             "Chip: ${hw.socName} • ${hw.cpuCores} núcleos • ${hw.ramGb} GB RAM (${hw.optimalThreads} threads)"
 
         switchFloatingPill = findViewById(R.id.switch_floating_pill)
-        switchAutoRecord = findViewById(R.id.switch_auto_record)
-        switchAutoReturn = findViewById(R.id.switch_auto_return)
         txtPillStatus = findViewById(R.id.txt_pill_status)
-
-        switchAutoRecord.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RECORD, true)
-        switchAutoReturn.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RETURN, true)
-
-        switchAutoRecord.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean(CanarinhoInputMethodService.KEY_AUTO_RECORD, isChecked).apply()
-        }
-
-        switchAutoReturn.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean(CanarinhoInputMethodService.KEY_AUTO_RETURN, isChecked).apply()
-            sendBroadcast(Intent(CanarinhoEngineManager.ACTION_UPDATE_UI).setPackage(packageName))
-        }
+        txtLastTranscriptHeader = findViewById(R.id.txt_last_transcript_header)
+        txtLastTranscript = findViewById(R.id.txt_last_transcript)
+        btnCopyLast = findViewById(R.id.btn_copy_last)
+        btnSendLast = findViewById(R.id.btn_send_last)
         btnPermMic = findViewById(R.id.btn_perm_mic)
-        btnEnableIme = findViewById(R.id.btn_enable_ime)
-        val btnSelectIme = findViewById<Button>(R.id.btn_select_ime)
         btnPermOverlay = findViewById(R.id.btn_perm_overlay)
 
         switchFloatingPill.setOnCheckedChangeListener { _, isChecked ->
@@ -121,6 +134,26 @@ class MainActivity : AppCompatActivity() {
                 startFloatingPillWithChecks()
             } else {
                 stopFloatingPill()
+            }
+        }
+
+        btnCopyLast.setOnClickListener {
+            val text = getSavedLastTranscript()
+            if (text.isNotBlank()) {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", text))
+                Toast.makeText(this, "Texto copiado para a área de transferência!", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnSendLast.setOnClickListener {
+            val text = getSavedLastTranscript()
+            if (text.isNotBlank()) {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                startActivity(Intent.createChooser(sendIntent, "Enviar transcrição"))
             }
         }
 
@@ -139,52 +172,135 @@ class MainActivity : AppCompatActivity() {
             } else if (!FloatingPillService.isRunning) {
                 startFloatingPillWithChecks()
             } else {
-                Toast.makeText(
-                    this,
-                    "Botão flutuante já está ativo na tela!",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(this, "Botão flutuante já está ativo na tela!", Toast.LENGTH_SHORT).show()
             }
         }
 
-        btnEnableIme.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        }
-
-        btnSelectIme.setOnClickListener {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showInputMethodPicker()
-        }
-
-        // Seletor de Modelo (Small vs Turbo)
+        // Seletor de Modelo (Small vs Turbo vs Automático/Híbrido)
         rbSmall = findViewById(R.id.rb_small)
         rbTurbo = findViewById(R.id.rb_turbo)
+        rbAuto = findViewById(R.id.rb_auto)
         btnDownload = findViewById(R.id.btn_download_model)
         val progressDownload = findViewById<ProgressBar>(R.id.progress_download)
         txtStatus = findViewById(R.id.txt_model_status)
 
         val savedModel = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
-        if (savedModel == "small") rbSmall.isChecked = true else rbTurbo.isChecked = true
+        when (savedModel) {
+            CanarinhoEngineManager.MODEL_SMALL -> rbSmall.isChecked = true
+            CanarinhoEngineManager.MODEL_AUTO -> rbAuto.isChecked = true
+            else -> rbTurbo.isChecked = true
+        }
 
         refreshModelStatus()
 
         findViewById<RadioGroup>(R.id.radio_model).setOnCheckedChangeListener { _, checkedId ->
-            val selected = if (checkedId == R.id.rb_small) "small" else "turbo"
+            val selected = when (checkedId) {
+                R.id.rb_small -> CanarinhoEngineManager.MODEL_SMALL
+                R.id.rb_auto -> CanarinhoEngineManager.MODEL_AUTO
+                else -> CanarinhoEngineManager.MODEL_TURBO
+            }
             prefs.edit().putString("model_type", selected).apply()
             refreshModelStatus()
-            if (WhisperEngine.isModelInstalled(this, selected)) {
+            val ready = when (selected) {
+                CanarinhoEngineManager.MODEL_AUTO ->
+                    WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_SMALL) ||
+                        WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_TURBO)
+                else -> WhisperEngine.isModelInstalled(this, selected)
+            }
+            if (ready) {
                 sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
             }
         }
 
         btnDownload.setOnClickListener {
             if (isDownloading) return@setOnClickListener
-            val selected = if (rbSmall.isChecked) "small" else "turbo"
-            downloadModelFiles(selected, btnDownload, progressDownload, txtStatus) {
+            val modelsToDownload = when {
+                rbSmall.isChecked -> listOf(CanarinhoEngineManager.MODEL_SMALL)
+                rbTurbo.isChecked -> listOf(CanarinhoEngineManager.MODEL_TURBO)
+                else -> {
+                    val missing = mutableListOf<String>()
+                    if (!WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_SMALL)) {
+                        missing.add(CanarinhoEngineManager.MODEL_SMALL)
+                    }
+                    if (!WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_TURBO)) {
+                        missing.add(CanarinhoEngineManager.MODEL_TURBO)
+                    }
+                    missing.ifEmpty { listOf(CanarinhoEngineManager.MODEL_SMALL, CanarinhoEngineManager.MODEL_TURBO) }
+                }
+            }
+            downloadModelsList(modelsToDownload, btnDownload, progressDownload, txtStatus) {
                 refreshModelStatus()
                 sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
             }
         }
+
+        // Corretor Contextual Offline (IA Local - Qwen 2.5 via MediaPipe)
+        switchAiRefiner = findViewById(R.id.switch_ai_refiner)
+        rbRefiner05b = findViewById(R.id.rb_refiner_05b)
+        rbRefiner15b = findViewById(R.id.rb_refiner_15b)
+        btnDownloadRefiner = findViewById(R.id.btn_download_refiner)
+        val progressRefiner = findViewById<ProgressBar>(R.id.progress_refiner_download)
+        txtRefinerStatus = findViewById(R.id.txt_refiner_status)
+        val editCustomContext = findViewById<EditText>(R.id.edit_custom_context)
+
+        switchAiRefiner.isChecked = prefs.getBoolean(CanarinhoEngineManager.KEY_AI_REFINER_ENABLED, true)
+        val savedRefinerVariant = prefs.getString(
+            CanarinhoEngineManager.KEY_REFINER_VARIANT,
+            if (hw.ramGb >= 10) TextRefinerEngine.REFINER_QWEN_15B else TextRefinerEngine.REFINER_QWEN_05B
+        ) ?: TextRefinerEngine.REFINER_QWEN_05B
+        if (savedRefinerVariant == TextRefinerEngine.REFINER_QWEN_15B) {
+            rbRefiner15b.isChecked = true
+        } else {
+            rbRefiner05b.isChecked = true
+        }
+
+        editCustomContext.setText(prefs.getString(CanarinhoEngineManager.KEY_CUSTOM_CONTEXT, "") ?: "")
+        editCustomContext.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                prefs.edit().putString(CanarinhoEngineManager.KEY_CUSTOM_CONTEXT, s?.toString() ?: "").apply()
+            }
+        })
+
+        switchAiRefiner.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(CanarinhoEngineManager.KEY_AI_REFINER_ENABLED, isChecked).apply()
+            refreshRefinerStatus()
+            sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+        }
+
+        findViewById<RadioGroup>(R.id.radio_refiner).setOnCheckedChangeListener { _, checkedId ->
+            val variant = if (checkedId == R.id.rb_refiner_15b) {
+                TextRefinerEngine.REFINER_QWEN_15B
+            } else {
+                TextRefinerEngine.REFINER_QWEN_05B
+            }
+            prefs.edit().putString(CanarinhoEngineManager.KEY_REFINER_VARIANT, variant).apply()
+            refreshRefinerStatus()
+            if (TextRefinerEngine.isRefinerInstalled(this, variant)) {
+                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+            }
+        }
+
+        btnDownloadRefiner.setOnClickListener {
+            if (isDownloadingRefiner) return@setOnClickListener
+            val variant = if (rbRefiner15b.isChecked) {
+                TextRefinerEngine.REFINER_QWEN_15B
+            } else {
+                TextRefinerEngine.REFINER_QWEN_05B
+            }
+            downloadRefinerModel(variant, btnDownloadRefiner, progressRefiner, txtRefinerStatus) {
+                prefs.edit()
+                    .putString(CanarinhoEngineManager.KEY_REFINER_VARIANT, variant)
+                    .putBoolean(CanarinhoEngineManager.KEY_AI_REFINER_ENABLED, true)
+                    .apply()
+                switchAiRefiner.isChecked = true
+                refreshRefinerStatus()
+                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+            }
+        }
+
+        refreshRefinerStatus()
 
         // Seletor de Idioma
         spinnerLang = findViewById(R.id.spinner_language)
@@ -242,11 +358,14 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
 
-        val filter = IntentFilter(CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED)
+        val filter = IntentFilter().apply {
+            addAction(CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED)
+            addAction(CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(pillStateReceiver, filter, RECEIVER_NOT_EXPORTED)
+            registerReceiver(stateReceiver, filter, RECEIVER_NOT_EXPORTED)
         } else {
-            registerReceiver(pillStateReceiver, filter)
+            registerReceiver(stateReceiver, filter)
         }
     }
 
@@ -254,18 +373,14 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshPermissionStatus()
         refreshModelStatus()
+        refreshRefinerStatus()
+        refreshLastTranscriptUi()
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
-        switchAutoRecord.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RECORD, true)
-        switchAutoReturn.isChecked = prefs.getBoolean(CanarinhoInputMethodService.KEY_AUTO_RETURN, true)
 
         val hasMic = hasMicPermission()
         val hasOverlay = Settings.canDrawOverlays(this)
-        val shouldAutoStart = pendingStartPill ||
-            (!prefs.contains("pill_enabled") && hasMic && hasOverlay) ||
-            (prefs.getBoolean("pill_enabled", false) && hasMic && hasOverlay)
-
-        if (shouldAutoStart && !FloatingPillService.isRunning && hasMic && hasOverlay) {
+        if (pendingStartPill && hasMic && hasOverlay && !FloatingPillService.isRunning) {
             pendingStartPill = false
             launchFloatingPillService()
         } else if (pendingStartPill && (!hasMic || !hasOverlay)) {
@@ -287,6 +402,30 @@ class MainActivity : AppCompatActivity() {
         } else {
             refreshPillSwitchUi()
         }
+    }
+
+    private fun getSavedLastTranscript(): String {
+        return getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(CanarinhoEngineManager.KEY_LAST_TRANSCRIPT, "") ?: ""
+    }
+
+    private fun refreshLastTranscriptUi() {
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        val text = getSavedLastTranscript()
+        val modelUsed = prefs.getString(CanarinhoEngineManager.KEY_LAST_MODEL_USED, "") ?: ""
+        val hasText = text.isNotBlank()
+        txtLastTranscriptHeader.text = if (hasText && modelUsed.isNotBlank()) {
+            "Última Transcrição • ${modelUsed.uppercase()}"
+        } else {
+            "Última Transcrição"
+        }
+        txtLastTranscript.text = if (hasText) {
+            text
+        } else {
+            "Toque no botão flutuante para gravar. O texto transcrito ficará disponível aqui e na sua área de transferência."
+        }
+        btnCopyLast.isEnabled = hasText
+        btnSendLast.isEnabled = hasText
     }
 
     private fun hasMicPermission(): Boolean {
@@ -342,9 +481,9 @@ class MainActivity : AppCompatActivity() {
         switchFloatingPill.isChecked = active
         updatingSwitchProgrammatically = false
         txtPillStatus.text = if (active) {
-            "Ativo na tela • funciona com qualquer teclado padrão (sem acessibilidade, seguro para bancos)."
+            "Ativo na tela • copia para a área de transferência e exibe o atalho 'Enviar'. Segure a pílula por 1s ou toque no bloco das Configurações Rápidas para ocultar."
         } else {
-            "Desativado • ative aqui ou pelo bloco 'Pílula Canarinho' nas Configurações Rápidas."
+            "Oculto • ative aqui ou pelo bloco 'Pílula Canarinho' nas Configurações Rápidas quando quiser ditar."
         }
     }
 
@@ -357,14 +496,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             "Permitir Sobreposição (Botão Flutuante)"
         }
-
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        val imeEnabled = imm.enabledInputMethodList.any { it.packageName == packageName }
-        btnEnableIme.text = if (imeEnabled) {
-            "Teclado de Voz Canarinho Ativado ✓"
-        } else {
-            "Ativar Teclado de Voz Canarinho (Opcional)"
-        }
     }
 
     private fun syncLanguageSpinner(langCode: String) {
@@ -376,7 +507,30 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshModelStatus() {
         if (isDownloading) return
-        val selected = if (rbSmall.isChecked) "small" else "turbo"
+        if (rbAuto.isChecked) {
+            val hasSmall = WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_SMALL)
+            val hasTurbo = WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_TURBO)
+            val smallTag = if (hasSmall) "Small ✓" else "Small ✗"
+            val turboTag = if (hasTurbo) "Turbo ✓" else "Turbo ✗"
+            when {
+                hasSmall && hasTurbo -> {
+                    txtStatus.text = "Status: Modo Híbrido completo ($smallTag • $turboTag)!\nFrases curtas usam Small; longas/complexas usam Turbo."
+                    btnDownload.text = "Modelos Small + Turbo Instalados (Rebaixar)"
+                }
+                hasSmall || hasTurbo -> {
+                    val missing = if (!hasSmall) "SMALL (~240 MB)" else "TURBO (~800 MB)"
+                    txtStatus.text = "Status: Modo Híbrido parcial ($smallTag • $turboTag). Baixe o $missing para alternância completa."
+                    btnDownload.text = "Baixar Modelo Faltante ($missing)"
+                }
+                else -> {
+                    txtStatus.text = "Status: Nenhum modelo instalado. Toque acima para baixar Small + Turbo."
+                    btnDownload.text = "Baixar Modelos Small + Turbo"
+                }
+            }
+            return
+        }
+
+        val selected = if (rbSmall.isChecked) CanarinhoEngineManager.MODEL_SMALL else CanarinhoEngineManager.MODEL_TURBO
         val installed = WhisperEngine.isModelInstalled(this, selected)
         val modelDir = WhisperEngine.getModelDir(this, selected)
         if (installed) {
@@ -388,8 +542,103 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun downloadModelFiles(
-        modelType: String,
+    private fun refreshRefinerStatus() {
+        if (isDownloadingRefiner) return
+        val variant = if (rbRefiner15b.isChecked) {
+            TextRefinerEngine.REFINER_QWEN_15B
+        } else {
+            TextRefinerEngine.REFINER_QWEN_05B
+        }
+        val label = if (variant == TextRefinerEngine.REFINER_QWEN_15B) "Qwen 2.5 1.5B" else "Qwen 2.5 0.5B"
+        val installed = TextRefinerEngine.isRefinerInstalled(this, variant)
+        if (installed) {
+            val activeText = if (switchAiRefiner.isChecked) "ativo!" else "instalado (desligado acima)."
+            txtRefinerStatus.text = "Status: Corretor IA $label $activeText"
+            btnDownloadRefiner.text = "$label Já Instalado (Rebaixar)"
+        } else {
+            txtRefinerStatus.text = "Status: Corretor IA $label não instalado (usando apenas limpeza básica)."
+            btnDownloadRefiner.text = "Baixar $label Offline"
+        }
+    }
+
+    private fun downloadRefinerModel(
+        variant: String,
+        btn: Button,
+        bar: ProgressBar,
+        status: TextView,
+        onComplete: () -> Unit
+    ) {
+        isDownloadingRefiner = true
+        btn.isEnabled = false
+        bar.visibility = View.VISIBLE
+        bar.progress = 0
+
+        val outFile = TextRefinerEngine.getRefinerFile(this, variant).apply {
+            parentFile?.mkdirs()
+        }
+        val urlStr = TextRefinerEngine.getDownloadUrl(variant)
+        val label = if (variant == TextRefinerEngine.REFINER_QWEN_15B) "Qwen 2.5 1.5B" else "Qwen 2.5 0.5B"
+
+        uiScope.launch(Dispatchers.IO) {
+            try {
+                val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
+                withContext(Dispatchers.Main) {
+                    status.text = "Baixando $label (0%)..."
+                }
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 20000
+                    readTimeout = 45000
+                }
+                val total = conn.contentLengthLong
+                var lastPct = -1
+                conn.inputStream.use { input ->
+                    FileOutputStream(tmpFile).use { output ->
+                        val buf = ByteArray(32768)
+                        var downloaded = 0L
+                        var read: Int
+                        while (input.read(buf).also { read = it } != -1) {
+                            output.write(buf, 0, read)
+                            downloaded += read
+                            if (total > 0L) {
+                                val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    val mbDone = downloaded / (1024 * 1024)
+                                    val mbTotal = total / (1024 * 1024)
+                                    withContext(Dispatchers.Main) {
+                                        bar.progress = pct
+                                        status.text = "Baixando $label: $pct% ($mbDone / $mbTotal MB)..."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (outFile.exists()) outFile.delete()
+                if (!tmpFile.renameTo(outFile)) {
+                    tmpFile.copyTo(outFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                withContext(Dispatchers.Main) {
+                    isDownloadingRefiner = false
+                    btn.isEnabled = true
+                    bar.visibility = View.GONE
+                    onComplete()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    isDownloadingRefiner = false
+                    btn.isEnabled = true
+                    bar.visibility = View.GONE
+                    status.text = "Erro ao baixar corretor IA: ${e.message}."
+                }
+            }
+        }
+    }
+
+    private fun downloadModelsList(
+        models: List<String>,
         btn: Button,
         bar: ProgressBar,
         status: TextView,
@@ -400,28 +649,28 @@ class MainActivity : AppCompatActivity() {
         bar.visibility = View.VISIBLE
         bar.progress = 0
 
-        val targetDir = WhisperEngine.getModelDir(this, modelType).apply { mkdirs() }
-        val baseHf = if (modelType == "small") {
-            "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main"
-        } else {
-            "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main"
+        val allFiles = mutableListOf<Triple<String, String, File>>()
+        for (modelType in models) {
+            val targetDir = WhisperEngine.getModelDir(this, modelType).apply { mkdirs() }
+            val baseHf = if (modelType == CanarinhoEngineManager.MODEL_SMALL) {
+                "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main"
+            } else {
+                "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main"
+            }
+            val prefix = if (modelType == CanarinhoEngineManager.MODEL_SMALL) "small" else "turbo"
+            allFiles.add(Triple(modelType.uppercase(), "$baseHf/$prefix-tokens.txt", File(targetDir, WhisperEngine.FILE_TOKENS)))
+            allFiles.add(Triple(modelType.uppercase(), "$baseHf/$prefix-encoder.int8.onnx", File(targetDir, WhisperEngine.FILE_ENCODER)))
+            allFiles.add(Triple(modelType.uppercase(), "$baseHf/$prefix-decoder.int8.onnx", File(targetDir, WhisperEngine.FILE_DECODER)))
         }
-        val prefix = if (modelType == "small") "small" else "turbo"
-
-        val files = listOf(
-            "$baseHf/$prefix-tokens.txt" to File(targetDir, WhisperEngine.FILE_TOKENS),
-            "$baseHf/$prefix-encoder.int8.onnx" to File(targetDir, WhisperEngine.FILE_ENCODER),
-            "$baseHf/$prefix-decoder.int8.onnx" to File(targetDir, WhisperEngine.FILE_DECODER)
-        )
 
         uiScope.launch(Dispatchers.IO) {
             try {
-                for ((idx, pair) in files.withIndex()) {
-                    val (urlStr, outFile) = pair
-                    val tmpFile = File(targetDir, "${outFile.name}.tmp")
+                for ((idx, item) in allFiles.withIndex()) {
+                    val (label, urlStr, outFile) = item
+                    val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
                     withContext(Dispatchers.Main) {
                         bar.progress = 0
-                        status.text = "Baixando arquivo ${idx + 1}/3 (${outFile.name})..."
+                        status.text = "Baixando $label • arquivo ${idx + 1}/${allFiles.size} (${outFile.name})..."
                     }
                     val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                         instanceFollowRedirects = true
@@ -470,7 +719,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         try {
-            unregisterReceiver(pillStateReceiver)
+            unregisterReceiver(stateReceiver)
         } catch (_: Exception) {
         }
         uiScope.cancel()

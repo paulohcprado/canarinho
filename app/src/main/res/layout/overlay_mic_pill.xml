@@ -33,13 +33,12 @@
         android:padding="6dp"
         android:visibility="gone" />
 
-    <ProgressBar
+    <com.pcestari.flowlocal.ui.ProcessingProgressView
         android:id="@+id/progress_processing"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_gravity="center"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:clickable="false"
         android:focusable="false"
-        android:indeterminateTint="#FFD54F"
+        android:focusableInTouchMode="false"
         android:visibility="gone" />
 </FrameLayout>

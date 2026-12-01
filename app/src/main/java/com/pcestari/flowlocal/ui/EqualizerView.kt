@@ -11,9 +11,6 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.sin
 
 class EqualizerView @JvmOverloads constructor(
     context: Context,
@@ -21,6 +18,7 @@ class EqualizerView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#FFD54F")
         style = Paint.Style.FILL
     }
     private val idlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -30,71 +28,55 @@ class EqualizerView @JvmOverloads constructor(
     private val rect = RectF()
 
     private var barCount = 7
-    private var prof = FloatArray(7)
-    private var spd1 = FloatArray(7)
-    private var spd2 = FloatArray(7)
-    private var off1 = FloatArray(7)
-    private var off2 = FloatArray(7)
-    private var barLevels = FloatArray(7)
+    private var targetLevels = FloatArray(7)
+    private var smoothLevels = FloatArray(7)
 
     private var customColor: Int? = null
     private var isListening = false
 
-    @Volatile var targetAmplitude = 0.08f
-    private var smoothAmp = 0.08f
-    private var t = 0f
+    @Volatile var targetAmplitude = 0f
 
-    init {
-        rebuildProfiles(barCount)
-    }
-
-    // Synchronized to Choreographer VSync (60 FPS) via ValueAnimator
+    // Synchronized to Choreographer VSync (60 FPS) — strictly follows real microphone bands
     private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1000L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
-            t += 0.085f
-            val clampedTarget = targetAmplitude.coerceIn(0.05f, 1.0f)
-            val alpha = if (clampedTarget > smoothAmp) 0.22f else 0.11f
-            smoothAmp += (clampedTarget - smoothAmp) * alpha
-
-            // Gentle continuous breathing floor so user clearly sees it is listening
-            val breath = 0.16f + 0.07f * (sin(t * 0.65f) * 0.5f + 0.5f)
-            val energy = (breath + smoothAmp * 0.78f).coerceIn(0.14f, 1.0f)
-
+            var changed = false
             for (i in 0 until barCount) {
-                val w1 = sin(t * spd1[i] + off1[i]) * 0.5f + 0.5f
-                val w2 = sin(t * spd2[i] + off2[i]) * 0.5f + 0.5f
-                val organicWave = 0.34f + 0.44f * w1 + 0.22f * w2
-                val targetLevel = (energy * prof[i] * organicWave).coerceIn(0.08f, 1.0f)
-                val barSmooth = if (targetLevel > barLevels[i]) 0.26f else 0.14f
-                barLevels[i] += (targetLevel - barLevels[i]) * barSmooth
+                val target = targetLevels[i]
+                val current = smoothLevels[i]
+                val rate = if (target > current) 0.48f else 0.20f
+                val next = current + (target - current) * rate
+                smoothLevels[i] = if (next < 0.005f && target == 0f) 0f else next
+                if (smoothLevels[i] != current) changed = true
             }
-            invalidate()
+            if (changed || isListening) {
+                invalidate()
+            }
         }
-    }
-
-    private fun rebuildProfiles(count: Int) {
-        val center = (count - 1) / 2f
-        prof = FloatArray(count) { i ->
-            val normDist = if (center > 0f) abs(i - center) / center else 0f
-            // Smooth Gaussian bell envelope for a delicate natural spectrum silhouette
-            (exp(-normDist * normDist * 1.45f)).coerceIn(0.28f, 1.0f)
-        }
-        spd1 = FloatArray(count) { i -> 0.85f + ((i * 29) % 7) * 0.08f }
-        spd2 = FloatArray(count) { i -> 1.45f + ((i * 41) % 9) * 0.07f }
-        off1 = FloatArray(count) { i -> i * 0.85f }
-        off2 = FloatArray(count) { i -> i * 1.65f + 1.2f }
-        barLevels = FloatArray(count) { 0.12f }
     }
 
     fun setBarCount(count: Int) {
         val safeCount = count.coerceIn(5, 17)
         if (safeCount == barCount) return
         barCount = safeCount
-        rebuildProfiles(safeCount)
+        targetLevels = FloatArray(safeCount)
+        smoothLevels = FloatArray(safeCount)
         invalidate()
+    }
+
+    fun updateSpectrum(bands: FloatArray) {
+        if (bands.isEmpty()) return
+        val n = bands.size
+        for (i in 0 until barCount) {
+            val pos = if (barCount > 1) i.toFloat() * (n - 1) / (barCount - 1) else 0f
+            val lo = pos.toInt().coerceIn(0, n - 1)
+            val hi = (lo + 1).coerceIn(0, n - 1)
+            val frac = pos - lo
+            val value = bands[lo] * (1f - frac) + bands[hi] * frac
+            targetLevels[i] = value.coerceIn(0f, 1f)
+        }
     }
 
     fun setBarColor(color: Int) {
@@ -106,27 +88,32 @@ class EqualizerView @JvmOverloads constructor(
 
     fun useDelicateSpectrumGradient() {
         customColor = null
-        updateGradient(width.toFloat(), height.toFloat())
+        if (width > 0 && height > 0) {
+            updateGradient(width.toFloat(), height.toFloat())
+        }
         invalidate()
     }
 
     fun startAnimation() {
         isListening = true
         if (!anim.isRunning) anim.start()
+        invalidate()
     }
 
     fun stopAnimation() {
         isListening = false
         anim.cancel()
-        targetAmplitude = 0.08f
-        smoothAmp = 0.08f
-        for (i in barLevels.indices) barLevels[i] = 0.10f
+        targetAmplitude = 0f
+        for (i in targetLevels.indices) {
+            targetLevels[i] = 0f
+            smoothLevels[i] = 0f
+        }
         invalidate()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (customColor == null) {
+        if (customColor == null && w > 0 && h > 0) {
             updateGradient(w.toFloat(), h.toFloat())
         }
     }
@@ -158,27 +145,30 @@ class EqualizerView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        if (customColor == null && barPaint.shader == null) {
+            updateGradient(w, h)
+        }
+
         val density = resources.displayMetrics.density
-        val usableW = w * if (barCount > 9) 0.76f else 0.70f
-        // Delicate slender capsules with generous spacing
-        val maxStroke = if (barCount > 9) 2.6f * density else 2.2f * density
-        val bw = ((usableW / (barCount * 2.35f)).coerceAtMost(maxStroke)).coerceAtLeast(1.6f * density)
-        val gap = if (barCount > 1) ((usableW - barCount * bw) / (barCount - 1)).coerceAtMost(bw * 2.4f) else 0f
+        val usableW = w * if (barCount > 9) 0.78f else 0.72f
+        val maxStroke = if (barCount > 9) 2.5f * density else 2.3f * density
+        val bw = ((usableW / (barCount * 2.25f)).coerceAtMost(maxStroke)).coerceAtLeast(1.7f * density)
+        val gap = if (barCount > 1) ((usableW - barCount * bw) / (barCount - 1)).coerceAtMost(bw * 2.3f) else 0f
         val totalW = barCount * bw + (barCount - 1) * gap
         val sx = (w - totalW) / 2f
         val cy = h / 2f
 
         val activePaint = if (isListening) barPaint else idlePaint
-        val minBarH = (bw * 1.45f).coerceAtLeast(h * 0.09f)
-        val maxBarH = h * 0.68f
+        val restBarH = bw * 1.6f
+        val maxBarH = h * 0.80f
 
         for (i in 0 until barCount) {
-            val level = if (isListening) barLevels[i] else 0.04f * prof[i]
-            val bh = (minBarH + (maxBarH - minBarH) * level).coerceIn(minBarH, maxBarH)
+            val level = if (isListening) smoothLevels[i] else 0f
+            val bh = (restBarH + (maxBarH - restBarH) * level).coerceIn(restBarH, maxBarH)
             if (isListening) {
-                activePaint.alpha = (165 + (90 * level).toInt()).coerceIn(165, 255)
+                activePaint.alpha = (185 + (70 * level).toInt()).coerceIn(185, 255)
             } else {
-                activePaint.alpha = 140
+                activePaint.alpha = 115
             }
             val l = sx + i * (bw + gap)
             val top = cy - bh / 2f

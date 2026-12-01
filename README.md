@@ -3,6 +3,7 @@
 [![Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20(arm64)-3DDC84?logo=android&logoColor=white)](https://github.com/paulohcprado/canarinho)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Sherpa-ONNX](https://img.shields.io/badge/Engine-Sherpa--ONNX%20%2B%20Whisper-FF6D00)](https://github.com/k2-fsa/sherpa-onnx)
+[![MediaPipe](https://img.shields.io/badge/Context%20AI-Qwen%202.5%20%2B%20MediaPipe-4285F4)](https://huggingface.co/litert-community)
 [![Pre-release](https://img.shields.io/badge/Pre--release-v0.11--alpha-FFD600)](https://github.com/paulohcprado/canarinho/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -12,40 +13,53 @@
 
 ## 🇧🇷 Português
 
-**Canarinho** é um aplicativo de produtividade e ditado por voz **100% local e offline** para Android, utilizando modelos **OpenAI Whisper (INT8)** executados diretamente no aparelho via **Sherpa-ONNX**.
+**Canarinho** é um aplicativo de produtividade e ditado por voz **100% local e offline** para Android, utilizando modelos **OpenAI Whisper (INT8)** via **Sherpa-ONNX** combinados com um **Corretor Contextual Offline (Qwen 2.5 via MediaPipe LiteRT)** rodando diretamente no processador do celular.
 
-> **Status atual: `v0.11-alpha` (Pré-lançamento / Alpha)** — O projeto ainda está em fase pré-1.0 enquanto evoluímos a arquitetura e os testes em campo.
+> **Status atual: `v0.11-alpha` (Pré-lançamento / Alpha)** — Primeira pré-release pública focada em privacidade total, falas longas sem corte, revisão contextual offline e compatibilidade irrestrita com apps bancários.
 
-Na **v0.11-alpha**, o Canarinho foi completamente refatorado para **não utilizar `AccessibilityService` nem permissões de acesso amplo ao armazenamento** (`MANAGE_EXTERNAL_STORAGE` / `READ_EXTERNAL_STORAGE`), eliminando bloqueios em aplicativos bancários (como o Nubank) e avisos de configurações restritas do Android.
+Nenhum dado de áudio ou texto é enviado para servidores externos: todo o reconhecimento de fala e a correção contextual acontecem localmente no aparelho, com detecção automática de hardware (`HardwareProfiler`) para escalar o número ideal de threads.
 
-Nenhum dado de áudio é enviado para servidores externos: todo o processamento acontece localmente no processador do celular, com detecção automática de hardware para escalar o número ideal de threads.
+### ✨ Novidades e Melhorias da `v0.11-alpha`
 
-### ✨ Principais Funcionalidades (`v0.11-alpha`)
+- **Zero Acessibilidade & 100% Compatível com Apps Bancários (Nubank, etc.):**
+  - Removidos completamente o `AccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`) e as permissões de armazenamento amplo (`MANAGE_EXTERNAL_STORAGE` e `READ_EXTERNAL_STORAGE`).
+  - APK compilado e assinado com certificado próprio de release (`APK Signature Scheme v2/v3`), eliminando bloqueios de bancos e avisos de configurações restritas do Android.
+- **Botão Flutuante Sob Demanda (`FloatingPillService` + `CanarinhoTileService`):**
+  - Usa apenas `SYSTEM_ALERT_WINDOW`, sem interferir no seu teclado padrão (Gboard, Teclado Samsung, etc.) e sem derrubar o teclado ao tocar.
+  - Pode ser ativado ou ocultado na tela inicial do app, pelo bloco **Pílula Canarinho** nas **Configurações Rápidas** do Android ou **segurando a pílula por ~1 segundo** para ocultar rapidamente.
+  - **Fluxo Copiar + Enviar:** Ao finalizar a fala, o texto é copiado automaticamente para a área de transferência, salvo no card **Última Transcrição** no app e exibido em um **chip flutuante rápido** com prévia do texto + botões **Copiar** e **Enviar** (compartilhamento direto para qualquer app).
+- **Falas Longas Sem Corte (1 min, 5 min+):**
+  - Gravação em buffers primitivos (`ShortArray`) para uso mínimo de memória sem travamentos.
+  - Divisão inteligente em blocos de até **26 segundos** buscando automaticamente pausas naturais de silêncio (contornando o limite físico de 30 s do encoder Whisper), união limpa sem duplicação de palavras na fronteira e `max_tokens_per_second = 24` para eliminar cortes de frases em português.
+- **Espectro de Voz Real a 60 FPS (`EqualizerView` + `PcmAudioRecorder`):**
+  - Analisador real de **7 bandas de frequência da voz humana** (160 Hz a 3600 Hz via algoritmo de Goertzel + janela de Hann) com *noise gate* adaptativo e seguidor de pico: totalmente calmo no silêncio e reativo 1:1 às frequências e ao volume reais da sua voz.
+- **Animação de Processamento com Porcentagem em Tempo Real (`0%` → `100%`):**
+  - Anel circular dourado (`ProcessingProgressView`) dentro da pílula exibindo em tempo real quanto falta para concluir tanto a transcrição Whisper quanto a revisão contextual por IA.
+- **Corretor Contextual Offline com IA Local (`TextRefinerEngine` + MediaPipe):**
+  - Valida o contexto da frase, corrige trocas fonéticas, pontuação, acentuação e hesitações **100% offline** usando modelos **Qwen 2.5 Instruct INT8** baixados direto pelo app:
+    - **Qwen 2.5 0.5B INT8 (~521 MB):** leve e rápido.
+    - **Qwen 2.5 1.5B INT8 (~1.5 GB):** melhor compreensão contextual em português (ideal para aparelhos com 8–12 GB de RAM).
+  - **Contexto / Termos Pessoais (opcional):** campo para informar nomes próprios, marcas ou termos técnicos frequentes (ex.: `GitHub, Antigravity, Nubank, Canarinho, release`) para correção fonética orientada ao seu vocabulário.
+  - Mesmo sem o modelo de IA baixado, aplica limpeza offline leve (remove hesitações como *"ééé"*, *"hãã"*, palavras repetidas e normaliza pontuação/maiúsculas).
+- **Modelos Whisper INT8 & Modo Automático / Híbrido (`Small` + `Turbo`):**
+  - Modelos salvos no diretório privado externo do app (`context.getExternalFilesDir("models")`), sem exigir nenhuma permissão de armazenamento:
+    - **Whisper Turbo INT8 (~800 MB):** *Recomendado para Português* — máxima precisão de vocabulário e pontuação.
+    - **Whisper Small INT8 (~240 MB):** ultra rápido para comandos curtos.
+    - **Modo Automático / Híbrido:** usa `Small` apenas em comandos rápidos (`≤ 3.5 s`) e `Turbo` automaticamente em frases mais longas ou complexas (mantendo ambos quentes em RAM em aparelhos com ≥ 8 GB).
+- **Teclado de Voz Opcional (`CanarinhoInputMethodService`):**
+  - Disponível como método de entrada opcional com espectro a 60 FPS, seletor rápido de idioma (`PT`, `EN`, `ES`, `AUTO`), auto-gravação, inserção direta via `commitText()` e retorno automático ao teclado anterior.
+- **Multi-idioma, Personalização & Android 15+ Edge-to-Edge:**
+  - Suporte a **Português (`pt`)**, **Inglês (`en`)**, **Espanhol (`es`)** e **Automático (`auto`)**.
+  - Ajuste ao vivo do tamanho (`36 dp` a `84 dp`) e opacidade (`20%` a `100%`) da pílula, com suporte completo a `WindowInsets` (`systemBars` + `ime`) no Android 15+.
 
-- **Privacidade Total (100% Offline):** Reconhecimento de fala local via `sherpa-onnx` com bibliotecas nativas `arm64-v8a` alinhadas a 16 KB.
-- **Zero Acessibilidade & Compatível com Apps Bancários:** Funciona sem `BIND_ACCESSIBILITY_SERVICE`, sem `MANAGE_EXTERNAL_STORAGE` e assinado com certificado próprio de release (`v2`/`v3`).
-- **Botão Flutuante Independente do Teclado Padrão (`FloatingPillService` + `CanarinhoTileService`):**
-  - Pode ser ativado/desativado diretamente na tela inicial do app **ou** pelo bloco **Pílula Canarinho** nas Configurações Rápidas do Android.
-  - Aparece sobre qualquer app usando apenas `SYSTEM_ALERT_WINDOW` (sem acessibilidade) — funciona quer o Canarinho seja o teclado padrão ou não (ex.: usando Gboard ou Teclado Samsung).
-  - Copia automaticamente a transcrição para a área de transferência (e insere direto se o teclado Canarinho estiver ativo).
-- **Teclado de Voz Integrado (`CanarinhoInputMethodService` — Fluxo rápido estilo FUTO/Wispr):**
-  - **Auto-gravação ao abrir** + **inserção direta** no campo de texto via `InputConnection.commitText()` + cópia automática para a área de transferência + **retorno automático ao teclado anterior** (Gboard/Samsung) assim que termina.
-  - Espectro de áudio delicado em tempo real a **60 FPS** reativo à amplitude da voz.
-  - Botão de gravar/parar, botão cancelar (`✕`), toggle rápido de retorno automático (`↩`), seletor rápido de idioma (`PT`, `EN`, `ES`, `AUTO`) e barra utilitária (`⌨ Teclado`, `Espaço`, `⌫`, `↵ Enviar`).
-- **Armazenamento Seguro de Modelos:** Modelos Whisper INT8 baixados diretamente pelo app para o diretório privado externo (`context.getExternalFilesDir("models")`), sem exigir permissão de armazenamento:
-  - **Whisper Small (~240 MB):** Baixa latência, ideal para respostas rápidas e aparelhos intermediários.
-  - **Whisper Turbo (~800 MB):** Máxima precisão de pontuação e vocabulário, recomendado para chips topo de linha.
-- **Otimização Dinâmica de Hardware (`HardwareProfiler`):** Detecta automaticamente o SoC (Snapdragon, Dimensity, Exynos, Tensor), núcleos de CPU e memória RAM para configurar a contagem ideal de threads, além de aplicar corte automático de silêncio (*trim*) antes da inferência.
-- **Multi-idioma:** Suporte a **Português (`pt`)**, **Inglês (`en`)**, **Espanhol (`es`)** (com trava de idioma para máxima velocidade) ou **Detecção Automática (`auto`)**.
-- **Interface Personalizável:** Ajuste ao vivo do tamanho (`36 dp` a `84 dp`) e da opacidade (`20%` a `100%`) do botão flutuante.
+### 📲 Instalação (`v0.11-alpha` Pré-release)
 
-### 📲 Instalação (APK Pré-release)
-
-1. Acesse a aba **[Releases](../../releases)** deste repositório e baixe o arquivo `Canarinho-v0.11-alpha-arm64.apk`.
-2. Instale o APK assinado no seu aparelho Android (`arm64-v8a`, Android 8.0 ou superior). *(Caso possua uma versão antiga instalada com assinatura debug, desinstale-a antes).*
-3. Abra o **Canarinho**, conceda **Microfone** e **Sobreposição**, escolha o modelo (**Small** ou **Turbo**) e toque em **Baixar Modelo Selecionado**.
-4. Ative a chave **Exibir Botão Flutuante na Tela** (ou adicione o bloco **Pílula Canarinho** nas Configurações Rápidas) para usar o botão flutuante sobre qualquer app com seu teclado favorito.
-5. *(Opcional)* Ative o **Teclado de Voz Canarinho** para inserção direta de texto sem precisar colar.
+1. Acesse a aba **[Releases](https://github.com/paulohcprado/canarinho/releases)** e baixe o arquivo **`Canarinho-v0.11-alpha-arm64.apk`**.
+2. Instale o APK assinado no seu aparelho Android (`arm64-v8a`, Android 8.0 ou superior). *(Se tiver uma versão debug anterior instalada, desinstale-a antes).*
+3. Abra o **Canarinho**, conceda **Microfone** e **Sobreposição** (sem precisar de Acessibilidade nem Armazenamento).
+4. Em **2. Modelo de Voz**, escolha **Whisper Turbo INT8** (recomendado para Português) ou **Automático / Híbrido** e toque em **Baixar**.
+5. *(Opcional)* Em **3. Corretor Contextual Offline**, baixe o **Qwen 2.5 1.5B** (ou **0.5B**) e adicione seus termos pessoais para revisão contextual 100% offline.
+6. Ative **Botão Flutuante (Sob Demanda)** no app ou adicione o bloco **Pílula Canarinho** nas Configurações Rápidas. Segure a pílula por ~1 s quando quiser ocultá-la.
 
 ### 🛠️ Compilação a partir do Código-Fonte
 
@@ -75,49 +89,37 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ## 🇺🇸 English
 
-**Canarinho** is a **100% local and offline** voice-to-text productivity app for Android, powered by **OpenAI Whisper (INT8)** models running directly on-device via **Sherpa-ONNX**.
+**Canarinho** is a **100% local and offline** voice-to-text productivity app for Android, powered by **OpenAI Whisper (INT8)** via **Sherpa-ONNX** paired with an optional **on-device Contextual AI Refiner (Qwen 2.5 via MediaPipe LiteRT)**.
 
-> **Current status: `v0.11-alpha` (Pre-release / Alpha)** — Still pre-1.0 while architecture and real-world device testing mature.
+> **Current status: `v0.11-alpha` (Pre-release / Alpha)** — First public pre-release focused on full offline privacy, unlimited-length dictation, local contextual proofreading, and zero banking-app restrictions.
 
-In **v0.11-alpha**, Canarinho has been refactored to **completely remove `AccessibilityService` and broad external storage permissions** (`MANAGE_EXTERNAL_STORAGE` / `READ_EXTERNAL_STORAGE`), eliminating banking app blocks (e.g., Nubank) and Android restricted-settings warnings.
+No audio or text ever leaves your device: speech recognition and contextual correction run completely offline with automatic hardware profiling (`HardwareProfiler`).
 
-No audio data ever leaves your phone: all speech recognition runs locally on CPU with automatic hardware profiling to pick the optimal thread count.
+### ✨ What's New in `v0.11-alpha`
 
-### ✨ Key Features (`v0.11-alpha`)
+- **Zero Accessibility & Banking-App Safe (Nubank, etc.):**
+  - Completely removed `AccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`), `MANAGE_EXTERNAL_STORAGE`, and `READ_EXTERNAL_STORAGE`.
+  - Signed with a dedicated release certificate (`APK Signature Scheme v2/v3`), avoiding banking-app blocks and Android restricted-settings warnings.
+- **On-Demand Floating Pill (`FloatingPillService` + `CanarinhoTileService`):**
+  - Uses only `SYSTEM_ALERT_WINDOW` without dismissing or interfering with Gboard / Samsung Keyboard.
+  - Toggle from the app, from the **Pílula Canarinho** Quick Settings tile, or **long-press the pill (~1 s)** to hide it anytime.
+  - **Copy + Send Workflow:** Automatically copies transcriptions to the clipboard, saves them in the **Last Transcription** card, and shows a quick floating chip with **Copy** and **Send** (Android share sheet) actions.
+- **Unlimited-Length Dictation (1 min, 5 min+):**
+  - Primitive `ShortArray` recording chunks + smart pause-aware splitting (≤ 26 s chunks searching quietest natural breath pauses) to bypass Whisper's 30 s encoder ceiling, clean boundary stitching, and `max_tokens_per_second = 24`.
+- **True Real-Time Audio Spectrum (60 FPS):**
+  - 7-band human-voice Goertzel frequency analyzer (160 Hz – 3600 Hz) with Hann windowing, adaptive noise gate, and peak follower — calm during silence, reactive 1:1 to real speech.
+- **Live Percentage Processing Ring (`0%` → `100%`):**
+  - Circular golden progress indicator (`ProcessingProgressView`) tracking both Whisper chunk decoding and local AI refinement in real time.
+- **Offline Contextual AI Refiner (`TextRefinerEngine` + MediaPipe):**
+  - Validates context, fixes phonetic errors, punctuation, accents, and spoken fillers **100% offline** using **Qwen 2.5 0.5B (~521 MB)** or **Qwen 2.5 1.5B (~1.5 GB)** `.task` models, plus a **Personal Context / Custom Vocabulary** field.
+- **Whisper INT8 Models & Hybrid Auto Mode (`Small` + `Turbo`):**
+  - App-scoped storage (`context.getExternalFilesDir("models")`) requiring zero storage permissions.
+  - Choose **Whisper Turbo INT8** (~800 MB, recommended), **Whisper Small INT8** (~240 MB), or **Auto / Hybrid** (`Small` for quick commands ≤ 3.5 s, `Turbo` for everything longer/complex).
+- **Optional Voice Keyboard (`CanarinhoInputMethodService`):**
+  - Available as an optional IME with 60 FPS real audio spectrum, quick language chips (`PT`, `EN`, `ES`, `AUTO`), auto-record, direct `commitText()`, and automatic return to the previous keyboard.
 
-- **100% Offline & Private:** Local speech recognition via `sherpa-onnx` with 16 KB page-aligned `arm64-v8a` native libraries.
-- **Zero Accessibility & Banking-App Safe:** No `BIND_ACCESSIBILITY_SERVICE`, no `MANAGE_EXTERNAL_STORAGE`, and signed with a dedicated release certificate (`v2`/`v3`).
-- **Floating Pill Independent of Default Keyboard (`FloatingPillService` + `CanarinhoTileService`):**
-  - Toggle directly from the main app screen **or** from the **Pílula Canarinho** Quick Settings tile.
-  - Uses only `SYSTEM_ALERT_WINDOW` (no Accessibility) — works whether Canarinho is your default keyboard or not (Gboard, Samsung Keyboard, etc.).
-  - Automatically copies transcribed text to the clipboard (or commits directly if the Canarinho voice keyboard is active).
-- **Built-in Voice Keyboard (`CanarinhoInputMethodService` — Fast FUTO/Wispr-style flow):**
-  - **Auto-record on open** + **direct text insertion** via `InputConnection.commitText()` + clipboard backup + **automatic return to the previous keyboard** (Gboard/Samsung) once done.
-  - Delicate real-time **60 FPS** voice-reactive audio spectrum (`EqualizerView`).
-  - Record/Stop toggle, cancel (`✕`), quick auto-return toggle (`↩`), quick language chips (`PT`, `EN`, `ES`, `AUTO`), and utility keys (`⌨ Keyboard`, `Space`, `⌫`, `↵ Send`).
-- **Scoped Model Storage:** Downloads Whisper INT8 models directly into app-scoped external storage (`context.getExternalFilesDir("models")`) with zero storage permissions required:
-  - **Whisper Small (~240 MB):** Low latency, ideal for fast replies and mid-range devices.
-  - **Whisper Turbo (~800 MB):** Higher punctuation and vocabulary accuracy for flagship SoCs.
-- **Dynamic Hardware Profiling (`HardwareProfiler`):** Automatically detects SoC, CPU cores, and RAM to scale inference threads, plus automatic silence trimming prior to decoding.
-- **Multi-language:** Supports **Portuguese (`pt`)**, **English (`en`)**, **Spanish (`es`)**, or **Auto-detect (`auto`)**.
+### 📲 Installation (`v0.11-alpha` Pre-release)
 
-### 📲 Installation (Pre-release APK)
-
-1. Download `Canarinho-v0.11-alpha-arm64.apk` from the **[Releases](../../releases)** page.
-2. Install the signed APK on your Android device (`arm64-v8a`, Android 8.0+). *(If upgrading from an older debug build, uninstall it first.)*
-3. Open **Canarinho**, grant **Microphone** and **Overlay** permissions, choose **Small** or **Turbo**, and tap **Download**.
-4. Toggle **Exibir Botão Flutuante na Tela** (or add the **Pílula Canarinho** Quick Settings tile) to use the floating pill with any keyboard.
-5. *(Optional)* Enable **Canarinho Voz** keyboard for direct `commitText()` input.
-
-### 🛠️ Building from Source
-
-**Prerequisites:** JDK 17+, Android SDK (`compileSdk 35`, `minSdk 26`), Gradle 8.7+.
-
-Create a local `keystore.properties` (gitignored) with your signing credentials, then run:
-
-```bash
-git clone https://github.com/paulohcprado/canarinho.git
-cd canarinho
-./gradlew assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
-```
+1. Download **`Canarinho-v0.11-alpha-arm64.apk`** from **[Releases](https://github.com/paulohcprado/canarinho/releases)**.
+2. Install on your `arm64-v8a` Android 8.0+ device.
+3. Open **Canarinho**, grant **Microphone** and **Overlay** permissions, download **Whisper Turbo** (and optionally **Qwen 2.5** for contextual AI correction), and toggle **Botão Flutuante (Sob Demanda)** or add the **Pílula Canarinho** Quick Settings tile.

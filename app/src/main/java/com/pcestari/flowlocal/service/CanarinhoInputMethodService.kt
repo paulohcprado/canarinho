@@ -13,19 +13,22 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.pcestari.flowlocal.MainActivity
 import com.pcestari.flowlocal.R
 import com.pcestari.flowlocal.ai.CanarinhoEngineManager
 import com.pcestari.flowlocal.audio.PcmAudioRecorder
 import com.pcestari.flowlocal.ui.EqualizerView
+import com.pcestari.flowlocal.ui.ProcessingProgressView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,7 +54,7 @@ class CanarinhoInputMethodService : InputMethodService() {
     private var btnRecord: ImageButton? = null
     private var btnCancel: TextView? = null
     private var btnAutoReturn: TextView? = null
-    private var progressBar: ProgressBar? = null
+    private var progressBar: ProcessingProgressView? = null
     private var langChips: Map<String, TextView> = emptyMap()
 
     private val reloadReceiver = object : BroadcastReceiver() {
@@ -88,6 +91,12 @@ class CanarinhoInputMethodService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         val root = layoutInflater.inflate(R.layout.ime_canarinho, null)
+        val baseBottom = root.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, baseBottom + nav.bottom)
+            insets
+        }
 
         txtStatus = root.findViewById(R.id.txt_ime_status)
         txtHint = root.findViewById(R.id.txt_ime_hint)
@@ -328,7 +337,7 @@ class CanarinhoInputMethodService : InputMethodService() {
         eqFeedJob?.cancel()
         eqFeedJob = serviceScope.launch {
             while (isRecording) {
-                eqView?.targetAmplitude = recorder.currentAmplitude
+                eqView?.updateSpectrum(recorder.spectrumBands)
                 delay(16)
             }
         }
@@ -343,7 +352,8 @@ class CanarinhoInputMethodService : InputMethodService() {
         btnCancel?.visibility = View.INVISIBLE
         btnRecord?.visibility = View.INVISIBLE
         progressBar?.visibility = View.VISIBLE
-        txtHint?.text = "Transcrevendo offline..."
+        progressBar?.startProgress()
+        txtHint?.text = "Transcrevendo offline... 0%"
 
         val targetPkg = currentInputEditorInfo?.packageName ?: ""
 
@@ -354,8 +364,14 @@ class CanarinhoInputMethodService : InputMethodService() {
                     context = this@CanarinhoInputMethodService,
                     samples = samples,
                     targetPackageName = targetPkg
-                )
+                ) { pct ->
+                    serviceScope.launch(Dispatchers.Main) {
+                        progressBar?.setProgress(pct)
+                        txtHint?.text = "Transcrevendo offline... $pct%"
+                    }
+                }
                 if (finalText.isNotBlank()) {
+                    progressBar?.setProgress(100)
                     val committed = commitTranscribedText(finalText)
                     copyToClipboard(finalText)
                     vibrate(25)
@@ -371,6 +387,7 @@ class CanarinhoInputMethodService : InputMethodService() {
                 txtHint?.text = "Erro na transcrição"
             } finally {
                 isProcessing = false
+                progressBar?.stopProgress()
                 progressBar?.visibility = View.GONE
                 btnRecord?.visibility = View.VISIBLE
                 btnRecord?.setBackgroundResource(R.drawable.bg_ime_record_idle)
@@ -391,10 +408,16 @@ class CanarinhoInputMethodService : InputMethodService() {
 
     private fun commitTranscribedText(text: String): Boolean {
         if (text.isBlank()) return false
-        val ic = currentInputConnection ?: return false
+        val ic = currentInputConnection
+        if (ic == null) {
+            Log.w("CanarinhoIME", "commitTranscribedText: currentInputConnection == null")
+            return false
+        }
         val before = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
         val prefix = if (before.isNotEmpty() && !before.endsWith(" ") && !before.endsWith("\n")) " " else ""
-        return ic.commitText(prefix + text, 1)
+        val ok = ic.commitText(prefix + text, 1)
+        Log.i("CanarinhoIME", "commitTranscribedText: ok=$ok, len=${text.length}, pkg=${currentInputEditorInfo?.packageName}")
+        return ok
     }
 
     private fun copyToClipboard(text: String) {

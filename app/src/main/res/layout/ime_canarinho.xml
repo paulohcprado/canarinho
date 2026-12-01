@@ -139,12 +139,10 @@
                 android:src="@android:drawable/ic_btn_speak_now"
                 android:tint="#FFFFFF" />
 
-            <ProgressBar
+            <com.pcestari.flowlocal.ui.ProcessingProgressView
                 android:id="@+id/ime_progress"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_gravity="center"
-                android:indeterminateTint="#FFD54F"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:visibility="gone" />
         </FrameLayout>
 

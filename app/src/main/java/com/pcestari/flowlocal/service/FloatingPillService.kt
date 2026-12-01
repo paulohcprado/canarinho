@@ -30,7 +30,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
-import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -39,6 +39,7 @@ import com.pcestari.flowlocal.R
 import com.pcestari.flowlocal.ai.CanarinhoEngineManager
 import com.pcestari.flowlocal.audio.PcmAudioRecorder
 import com.pcestari.flowlocal.ui.EqualizerView
+import com.pcestari.flowlocal.ui.ProcessingProgressView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,11 +55,15 @@ class FloatingPillService : Service() {
     private var overlayView: View? = null
     private var overlayParams: WindowManager.LayoutParams? = null
 
+    private var resultChipView: View? = null
+    private var resultChipDismissJob: Job? = null
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val recorder = PcmAudioRecorder()
     private var isRecording = false
     private var isProcessing = false
     private var eqFeedJob: Job? = null
+    private var longPressJob: Job? = null
 
     private val prefsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -257,11 +262,14 @@ class FloatingPillService : Service() {
                 setBarCount(7)
                 useDelicateSpectrumGradient()
             }
-            val progress = view.findViewById<ProgressBar>(R.id.progress_processing)
+            val progress = view.findViewById<ProcessingProgressView>(R.id.progress_processing)
 
-            setupDragAndClick(view, params) {
-                toggleRecording(view, btnMic, eqView, progress)
-            }
+            setupDragClickAndLongPress(
+                container = view,
+                params = params,
+                onClick = { toggleRecording(view, btnMic, eqView, progress) },
+                onLongPress = { dismissPillFromLongPress() }
+            )
 
             windowManager.addView(view, params)
             overlayView = view
@@ -273,11 +281,26 @@ class FloatingPillService : Service() {
         }
     }
 
+    private fun dismissPillFromLongPress() {
+        if (isRecording || isProcessing) return
+        vibrate(35)
+        getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("pill_enabled", false)
+            .apply()
+        Toast.makeText(
+            this,
+            "Botão ocultado • reative no app ou em Configurações Rápidas",
+            Toast.LENGTH_SHORT
+        ).show()
+        stopSelf()
+    }
+
     private fun toggleRecording(
         pillRoot: View,
         btnMic: ImageView,
         eqView: EqualizerView,
-        progress: ProgressBar
+        progress: ProcessingProgressView
     ) {
         if (isProcessing) return
 
@@ -296,6 +319,7 @@ class FloatingPillService : Service() {
 
         vibrate(25)
         if (!isRecording) {
+            hideResultChip()
             isRecording = true
             pillRoot.setBackgroundResource(R.drawable.bg_pill_listening)
             btnMic.visibility = View.GONE
@@ -306,7 +330,7 @@ class FloatingPillService : Service() {
             eqFeedJob?.cancel()
             eqFeedJob = serviceScope.launch {
                 while (isRecording) {
-                    eqView.targetAmplitude = recorder.currentAmplitude
+                    eqView.updateSpectrum(recorder.spectrumBands)
                     delay(16)
                 }
             }
@@ -318,16 +342,25 @@ class FloatingPillService : Service() {
             eqView.visibility = View.GONE
             pillRoot.setBackgroundResource(R.drawable.bg_pill)
             progress.visibility = View.VISIBLE
+            progress.startProgress()
 
             serviceScope.launch {
                 try {
                     val samples = recorder.stopAndGetFloatSamples()
-                    val finalText = CanarinhoEngineManager.transcribe(
+                    val result = CanarinhoEngineManager.transcribeDetailed(
                         context = this@FloatingPillService,
                         samples = samples,
                         targetPackageName = ""
-                    )
-                    copyToClipboard(finalText)
+                    ) { pct ->
+                        serviceScope.launch(Dispatchers.Main) {
+                            progress.setProgress(pct)
+                        }
+                    }
+                    if (result.text.isNotBlank()) {
+                        progress.setProgress(100)
+                        delay(180)
+                    }
+                    handleTranscribedText(result.text, result.modelUsed)
                 } catch (e: Exception) {
                     Toast.makeText(
                         this@FloatingPillService,
@@ -336,6 +369,7 @@ class FloatingPillService : Service() {
                     ).show()
                 } finally {
                     isProcessing = false
+                    progress.stopProgress()
                     progress.visibility = View.GONE
                     btnMic.visibility = View.VISIBLE
                 }
@@ -343,30 +377,127 @@ class FloatingPillService : Service() {
         }
     }
 
-    private fun copyToClipboard(text: String) {
+    private fun handleTranscribedText(text: String, modelUsed: String) {
         if (text.isBlank()) {
             Toast.makeText(this, "Nenhuma fala detectada.", Toast.LENGTH_SHORT).show()
             return
         }
-        val insertedDirectly = CanarinhoInputMethodService.tryCommitText(text)
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", text))
+        copyOnlyToClipboard(text)
+        getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(CanarinhoEngineManager.KEY_LAST_TRANSCRIPT, text)
+            .putString(CanarinhoEngineManager.KEY_LAST_MODEL_USED, modelUsed)
+            .apply()
+        try {
+            sendBroadcast(
+                Intent(CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED).setPackage(packageName)
+            )
+        } catch (_: Exception) {
+        }
         vibrate(25)
-        val preview = if (text.length > 48) text.take(48) + "…" else text
-        val label = if (insertedDirectly) "Inserido" else "Copiado"
-        Toast.makeText(this, "$label: $preview", Toast.LENGTH_SHORT).show()
+        showResultChip(text, modelUsed)
     }
 
-    private fun setupDragAndClick(
+    private fun copyOnlyToClipboard(text: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", text))
+    }
+
+    private fun shareText(text: String) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(sendIntent, "Enviar transcrição").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(chooser)
+    }
+
+    private fun showResultChip(text: String, modelUsed: String) {
+        hideResultChip()
+        try {
+            val chip = LayoutInflater.from(this).inflate(R.layout.overlay_transcript_chip, null)
+            val badge = if (modelUsed.isNotBlank()) " • ${modelUsed.uppercase()}" else ""
+            chip.findViewById<TextView>(R.id.txt_chip_title).text = "✓ Copiado$badge"
+            chip.findViewById<TextView>(R.id.txt_chip_preview).text = text
+
+            chip.findViewById<View>(R.id.btn_chip_close).setOnClickListener {
+                hideResultChip()
+            }
+            chip.findViewById<View>(R.id.btn_chip_copy).setOnClickListener {
+                copyOnlyToClipboard(text)
+                vibrate(18)
+                Toast.makeText(this, "Copiado novamente!", Toast.LENGTH_SHORT).show()
+                hideResultChip()
+            }
+            chip.findViewById<View>(R.id.btn_chip_send).setOnClickListener {
+                hideResultChip()
+                shareText(text)
+            }
+
+            val marginTopPx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                84f,
+                resources.displayMetrics
+            ).toInt()
+
+            val chipParams = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = marginTopPx
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    fitInsetsTypes = 0
+                }
+            }
+
+            windowManager.addView(chip, chipParams)
+            resultChipView = chip
+
+            resultChipDismissJob = serviceScope.launch {
+                delay(6500)
+                hideResultChip()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Falha ao exibir chip de transcrição", e)
+            val preview = if (text.length > 48) text.take(48) + "…" else text
+            Toast.makeText(this, "Copiado: $preview", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun hideResultChip() {
+        resultChipDismissJob?.cancel()
+        resultChipDismissJob = null
+        resultChipView?.let {
+            try {
+                windowManager.removeView(it)
+            } catch (_: Exception) {
+            }
+            resultChipView = null
+        }
+    }
+
+    private fun setupDragClickAndLongPress(
         container: View,
         params: WindowManager.LayoutParams,
-        onClick: () -> Unit
+        onClick: () -> Unit,
+        onLongPress: () -> Unit
     ) {
         var initialX = 0
         var initialY = 0
         var initialTouchX = 0f
         var initialTouchY = 0f
         var isDragging = false
+        var longPressTriggered = false
+
         val listener = View.OnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -375,6 +506,16 @@ class FloatingPillService : Service() {
                     initialTouchX = event.rawX
                     initialTouchY = event.rawY
                     isDragging = false
+                    longPressTriggered = false
+
+                    longPressJob?.cancel()
+                    longPressJob = serviceScope.launch {
+                        delay(700)
+                        if (!isDragging) {
+                            longPressTriggered = true
+                            onLongPress()
+                        }
+                    }
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -382,8 +523,9 @@ class FloatingPillService : Service() {
                     val dy = event.rawY - initialTouchY
                     if (!isDragging && (abs(dx) > 14f || abs(dy) > 14f)) {
                         isDragging = true
+                        longPressJob?.cancel()
                     }
-                    if (isDragging) {
+                    if (isDragging && !longPressTriggered) {
                         params.x = initialX - dx.toInt()
                         params.y = initialY + dy.toInt()
                         try {
@@ -393,8 +535,9 @@ class FloatingPillService : Service() {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!isDragging) {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    longPressJob?.cancel()
+                    if (event.action == MotionEvent.ACTION_UP && !isDragging && !longPressTriggered) {
                         onClick()
                     }
                     true
@@ -417,7 +560,9 @@ class FloatingPillService : Service() {
     }
 
     private fun hideOverlay() {
+        longPressJob?.cancel()
         eqFeedJob?.cancel()
+        hideResultChip()
         overlayView?.let {
             try {
                 windowManager.removeView(it)
