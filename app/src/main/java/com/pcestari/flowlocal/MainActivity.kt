@@ -32,6 +32,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.pcestari.flowlocal.ai.CanarinhoEngineManager
 import com.pcestari.flowlocal.ai.TextRefinerEngine
@@ -57,10 +58,17 @@ class MainActivity : AppCompatActivity() {
     private var pendingStartPill = false
     private var updatingSwitchProgrammatically = false
 
+    private lateinit var bottomNav: BottomNavigationView
+    private lateinit var scrollHome: ScrollView
+    private lateinit var scrollModels: ScrollView
+    private lateinit var scrollHelp: ScrollView
+    private lateinit var scrollAbout: ScrollView
+
     private lateinit var switchFloatingPill: SwitchMaterial
     private lateinit var switchAutoStartBoot: SwitchMaterial
     private lateinit var switchAiRefiner: SwitchMaterial
     private lateinit var txtPillStatus: TextView
+    private lateinit var txtHomeSummary: TextView
     private lateinit var txtLastTranscriptHeader: TextView
     private lateinit var txtLastTranscript: TextView
     private lateinit var btnCopyLast: Button
@@ -88,7 +96,10 @@ class MainActivity : AppCompatActivity() {
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED -> refreshPillSwitchUi()
+                CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED -> {
+                    refreshPillSwitchUi()
+                    refreshHomeSummary()
+                }
                 CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED -> refreshLastTranscriptUi()
             }
         }
@@ -98,14 +109,30 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val mainScroll = findViewById<ScrollView>(R.id.main_scroll)
-        ViewCompat.setOnApplyWindowInsetsListener(mainScroll) { view, windowInsets ->
-            val insets = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
-            )
-            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+        scrollHome = findViewById(R.id.scroll_home)
+        scrollModels = findViewById(R.id.scroll_models)
+        scrollHelp = findViewById(R.id.scroll_help)
+        scrollAbout = findViewById(R.id.scroll_about)
+        bottomNav = findViewById(R.id.bottom_nav)
+
+        val tabContainer = findViewById<View>(R.id.tab_content_container)
+        ViewCompat.setOnApplyWindowInsetsListener(tabContainer) { view, windowInsets ->
+            val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(sysBars.left, sysBars.top, sysBars.right, ime.bottom)
             windowInsets
         }
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNav) { view, windowInsets ->
+            val nav = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            view.setPadding(0, 0, 0, nav.bottom)
+            windowInsets
+        }
+
+        bottomNav.setOnItemSelectedListener { item ->
+            showTab(item.itemId)
+            true
+        }
+        showTab(R.id.nav_home)
 
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         val hw = HardwareProfiler.analyze(this)
@@ -116,24 +143,24 @@ class MainActivity : AppCompatActivity() {
             "0.11-alpha"
         }
         findViewById<TextView>(R.id.txt_app_title).text = "Canarinho v$versionName"
-
+        findViewById<TextView>(R.id.txt_about_version).text = "Versão $versionName • Licença MIT • Código Aberto"
         findViewById<TextView>(R.id.txt_hw_info).text =
             "Chip: ${hw.socName} • ${hw.cpuCores} núcleos • ${hw.ramGb} GB RAM (${hw.optimalThreads} threads)"
 
+        // Aba Início
         switchFloatingPill = findViewById(R.id.switch_floating_pill)
         switchAutoStartBoot = findViewById(R.id.switch_auto_start_boot)
         txtPillStatus = findViewById(R.id.txt_pill_status)
+        txtHomeSummary = findViewById(R.id.txt_home_summary)
+        txtLastTranscriptHeader = findViewById(R.id.txt_last_transcript_header)
+        txtLastTranscript = findViewById(R.id.txt_last_transcript)
+        btnCopyLast = findViewById(R.id.btn_copy_last)
+        btnSendLast = findViewById(R.id.btn_send_last)
 
         switchAutoStartBoot.isChecked = prefs.getBoolean(CanarinhoEngineManager.KEY_AUTO_START_ON_BOOT, true)
         switchAutoStartBoot.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean(CanarinhoEngineManager.KEY_AUTO_START_ON_BOOT, isChecked).apply()
         }
-        txtLastTranscriptHeader = findViewById(R.id.txt_last_transcript_header)
-        txtLastTranscript = findViewById(R.id.txt_last_transcript)
-        btnCopyLast = findViewById(R.id.btn_copy_last)
-        btnSendLast = findViewById(R.id.btn_send_last)
-        btnPermMic = findViewById(R.id.btn_perm_mic)
-        btnPermOverlay = findViewById(R.id.btn_perm_overlay)
 
         switchFloatingPill.setOnCheckedChangeListener { _, isChecked ->
             if (updatingSwitchProgrammatically) return@setOnCheckedChangeListener
@@ -142,6 +169,10 @@ class MainActivity : AppCompatActivity() {
             } else {
                 stopFloatingPill()
             }
+        }
+
+        findViewById<Button>(R.id.btn_go_models).setOnClickListener {
+            bottomNav.selectedItemId = R.id.nav_models
         }
 
         btnCopyLast.setOnClickListener {
@@ -164,6 +195,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Aba Modelos & Configurações
+        btnPermMic = findViewById(R.id.btn_perm_mic)
+        btnPermOverlay = findViewById(R.id.btn_perm_overlay)
+
         btnPermMic.setOnClickListener {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 100)
         }
@@ -183,7 +218,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Seletor de Modelo (Small vs Turbo vs Automático/Híbrido)
         rbSmall = findViewById(R.id.rb_small)
         rbTurbo = findViewById(R.id.rb_turbo)
         rbAuto = findViewById(R.id.rb_auto)
@@ -208,6 +242,7 @@ class MainActivity : AppCompatActivity() {
             }
             prefs.edit().putString("model_type", selected).apply()
             refreshModelStatus()
+            refreshHomeSummary()
             val ready = when (selected) {
                 CanarinhoEngineManager.MODEL_AUTO ->
                     WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_SMALL) ||
@@ -237,11 +272,12 @@ class MainActivity : AppCompatActivity() {
             }
             downloadModelsList(modelsToDownload, btnDownload, progressDownload, txtStatus) {
                 refreshModelStatus()
+                refreshHomeSummary()
                 sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
             }
         }
 
-        // Corretor Contextual Offline (IA Local - Qwen 2.5 via MediaPipe)
+        // Corretor Contextual Offline (Qwen 2.5 via MediaPipe)
         switchAiRefiner = findViewById(R.id.switch_ai_refiner)
         rbRefiner05b = findViewById(R.id.rb_refiner_05b)
         rbRefiner15b = findViewById(R.id.rb_refiner_15b)
@@ -273,6 +309,7 @@ class MainActivity : AppCompatActivity() {
         switchAiRefiner.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean(CanarinhoEngineManager.KEY_AI_REFINER_ENABLED, isChecked).apply()
             refreshRefinerStatus()
+            refreshHomeSummary()
             sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
         }
 
@@ -284,6 +321,7 @@ class MainActivity : AppCompatActivity() {
             }
             prefs.edit().putString(CanarinhoEngineManager.KEY_REFINER_VARIANT, variant).apply()
             refreshRefinerStatus()
+            refreshHomeSummary()
             if (TextRefinerEngine.isRefinerInstalled(this, variant)) {
                 sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
             }
@@ -303,17 +341,17 @@ class MainActivity : AppCompatActivity() {
                     .apply()
                 switchAiRefiner.isChecked = true
                 refreshRefinerStatus()
+                refreshHomeSummary()
                 sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
             }
         }
 
         refreshRefinerStatus()
 
-        // Seletor de Idioma
+        // Idioma
         spinnerLang = findViewById(R.id.spinner_language)
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, languages.map { it.first })
         spinnerLang.adapter = adapter
-
         syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
 
         spinnerLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -328,7 +366,7 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        // Controles de Aparência da Pílula
+        // Aparência da pílula
         val txtSize = findViewById<TextView>(R.id.txt_size_label)
         val seekSize = findViewById<SeekBar>(R.id.seek_size)
         val savedSize = prefs.getInt("pill_size_dp", 56)
@@ -365,6 +403,28 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
 
+        // Aba Dúvidas & Suporte (links GitHub)
+        findViewById<Button>(R.id.btn_support_issues).setOnClickListener {
+            openExternalUrl(GITHUB_ISSUES_URL)
+        }
+        findViewById<Button>(R.id.btn_support_new_bug).setOnClickListener {
+            openExternalUrl(GITHUB_NEW_ISSUE_URL)
+        }
+        findViewById<Button>(R.id.btn_support_wiki).setOnClickListener {
+            openExternalUrl(GITHUB_WIKI_URL)
+        }
+
+        // Aba Sobre & Manifesto (links GitHub)
+        findViewById<Button>(R.id.btn_about_github).setOnClickListener {
+            openExternalUrl(GITHUB_REPO_URL)
+        }
+        findViewById<Button>(R.id.btn_about_contribute_issues).setOnClickListener {
+            openExternalUrl(GITHUB_ISSUES_URL)
+        }
+        findViewById<Button>(R.id.btn_about_pulls).setOnClickListener {
+            openExternalUrl(GITHUB_PULLS_URL)
+        }
+
         val filter = IntentFilter().apply {
             addAction(CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED)
             addAction(CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED)
@@ -376,12 +436,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showTab(itemId: Int) {
+        scrollHome.visibility = if (itemId == R.id.nav_home) View.VISIBLE else View.GONE
+        scrollModels.visibility = if (itemId == R.id.nav_models) View.VISIBLE else View.GONE
+        scrollHelp.visibility = if (itemId == R.id.nav_help) View.VISIBLE else View.GONE
+        scrollAbout.visibility = if (itemId == R.id.nav_about) View.VISIBLE else View.GONE
+    }
+
+    private fun openExternalUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Não foi possível abrir o navegador.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         refreshPermissionStatus()
         refreshModelStatus()
         refreshRefinerStatus()
         refreshLastTranscriptUi()
+        refreshHomeSummary()
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
 
@@ -404,11 +480,29 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshPermissionStatus()
+        refreshHomeSummary()
         if (requestCode == 100 && pendingStartPill && hasMicPermission()) {
             startFloatingPillWithChecks()
         } else {
             refreshPillSwitchUi()
         }
+    }
+
+    private fun refreshHomeSummary() {
+        val micStatus = if (hasMicPermission()) "Microfone ✓" else "Microfone pendente"
+        val overlayStatus = if (Settings.canDrawOverlays(this)) "Sobreposição ✓" else "Sobreposição pendente"
+        val modelMode = when {
+            rbSmall.isChecked -> "Whisper Small"
+            rbAuto.isChecked -> "Modo Híbrido (Small + Turbo)"
+            else -> "Whisper Turbo"
+        }
+        val refinerInstalled = TextRefinerEngine.resolveInstalledModelFile(this) != null
+        val aiStatus = when {
+            !switchAiRefiner.isChecked -> "Corretor IA desligado"
+            refinerInstalled -> "Corretor IA local ✓"
+            else -> "Limpeza leve ativa"
+        }
+        txtHomeSummary.text = "$micStatus • $overlayStatus\nMotor: $modelMode • $aiStatus"
     }
 
     private fun getSavedLastTranscript(): String {
@@ -496,7 +590,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshPermissionStatus() {
         btnPermMic.text = if (hasMicPermission()) "Microfone Permitido ✓" else "Permitir Microfone"
-
         val hasOverlay = Settings.canDrawOverlays(this)
         btnPermOverlay.text = if (hasOverlay) {
             "Sobreposição Permitida ✓ (Botão Flutuante)"
@@ -521,7 +614,7 @@ class MainActivity : AppCompatActivity() {
             val turboTag = if (hasTurbo) "Turbo ✓" else "Turbo ✗"
             when {
                 hasSmall && hasTurbo -> {
-                    txtStatus.text = "Status: Modo Híbrido completo ($smallTag • $turboTag)!\nFrases curtas usam Small; longas/complexas usam Turbo."
+                    txtStatus.text = "Status: Modo Híbrido completo ($smallTag • $turboTag)!\nComandos curtos usam Small; frases longas/complexas usam Turbo."
                     btnDownload.text = "Modelos Small + Turbo Instalados (Rebaixar)"
                 }
                 hasSmall || hasTurbo -> {
@@ -730,5 +823,13 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         uiScope.cancel()
+    }
+
+    companion object {
+        private const val GITHUB_REPO_URL = "https://github.com/paulohcprado/canarinho"
+        private const val GITHUB_ISSUES_URL = "https://github.com/paulohcprado/canarinho/issues"
+        private const val GITHUB_NEW_ISSUE_URL = "https://github.com/paulohcprado/canarinho/issues/new/choose"
+        private const val GITHUB_PULLS_URL = "https://github.com/paulohcprado/canarinho/pulls"
+        private const val GITHUB_WIKI_URL = "https://github.com/paulohcprado/canarinho/wiki"
     }
 }
