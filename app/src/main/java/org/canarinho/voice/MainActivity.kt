@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,12 +34,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.switchmaterial.SwitchMaterial
 import org.canarinho.voice.ai.CanarinhoEngineManager
 import org.canarinho.voice.ai.TextRefinerEngine
 import org.canarinho.voice.ai.WhisperEngine
 import org.canarinho.voice.service.FloatingPillService
+import org.canarinho.voice.util.AppLocaleManager
 import org.canarinho.voice.util.HardwareProfiler
+import org.canarinho.voice.util.NetworkGuard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -57,12 +62,19 @@ class MainActivity : AppCompatActivity() {
     private var isDownloadingRefiner = false
     private var pendingStartPill = false
     private var updatingSwitchProgrammatically = false
+    private var wifiCallback: ConnectivityManager.NetworkCallback? = null
 
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var scrollHome: ScrollView
     private lateinit var scrollModels: ScrollView
     private lateinit var scrollHelp: ScrollView
     private lateinit var scrollAbout: ScrollView
+
+    private lateinit var btnChangeLanguage: Button
+    private lateinit var btnChangeLanguageModels: Button
+    private lateinit var cardWifiQueue: View
+    private lateinit var txtWifiQueueBody: TextView
+    private lateinit var btnCancelWifiQueue: Button
 
     private lateinit var switchFloatingPill: SwitchMaterial
     private lateinit var switchAutoStartBoot: SwitchMaterial
@@ -80,18 +92,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rbTurbo: RadioButton
     private lateinit var rbAuto: RadioButton
     private lateinit var btnDownload: Button
+    private lateinit var progressDownload: ProgressBar
     private lateinit var txtStatus: TextView
     private lateinit var rbRefiner05b: RadioButton
     private lateinit var rbRefiner15b: RadioButton
     private lateinit var btnDownloadRefiner: Button
+    private lateinit var progressRefiner: ProgressBar
     private lateinit var txtRefinerStatus: TextView
 
-    private val languages = listOf(
-        "Português (Rápido / Fixo)" to "pt",
-        "Inglês / English (Rápido / Fixo)" to "en",
-        "Espanhol / Español (Rápido / Fixo)" to "es",
-        "Automático (Detecta idioma falado)" to "auto"
-    )
+    private lateinit var dictationLanguages: List<Pair<String, String>>
+
+    private sealed class DownloadTarget {
+        data class Whisper(val models: List<String>) : DownloadTarget()
+        data class Refiner(val variant: String) : DownloadTarget()
+    }
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -106,8 +120,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppLocaleManager.applySavedLocale(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        dictationLanguages = listOf(
+            getString(R.string.dictation_lang_pt) to "pt",
+            getString(R.string.dictation_lang_en) to "en",
+            getString(R.string.dictation_lang_es) to "es",
+            getString(R.string.dictation_lang_auto) to "auto"
+        )
 
         scrollHome = findViewById(R.id.scroll_home)
         scrollModels = findViewById(R.id.scroll_models)
@@ -132,7 +154,9 @@ class MainActivity : AppCompatActivity() {
             showTab(item.itemId)
             true
         }
-        showTab(R.id.nav_home)
+        val initialTab = savedInstanceState?.getInt(KEY_SELECTED_TAB, R.id.nav_home) ?: R.id.nav_home
+        bottomNav.selectedItemId = initialTab
+        showTab(initialTab)
 
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         val hw = HardwareProfiler.analyze(this)
@@ -142,10 +166,32 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             "0.11-alpha"
         }
-        findViewById<TextView>(R.id.txt_app_title).text = "Canarinho v$versionName"
-        findViewById<TextView>(R.id.txt_about_version).text = "Versão $versionName • Licença MIT • Código Aberto"
-        findViewById<TextView>(R.id.txt_hw_info).text =
-            "Chip: ${hw.socName} • ${hw.cpuCores} núcleos • ${hw.ramGb} GB RAM (${hw.optimalThreads} threads)"
+        findViewById<TextView>(R.id.txt_app_title).text = getString(R.string.app_title_version, versionName)
+        findViewById<TextView>(R.id.txt_about_version).text = getString(R.string.about_version_format, versionName)
+        findViewById<TextView>(R.id.txt_hw_info).text = getString(
+            R.string.hw_info_format,
+            hw.socName,
+            hw.cpuCores,
+            hw.ramGb,
+            hw.optimalThreads
+        )
+
+        // Botões de idioma (cabeçalho da tela inicial + aba Modelos)
+        btnChangeLanguage = findViewById(R.id.btn_change_language)
+        btnChangeLanguageModels = findViewById(R.id.btn_change_language_models)
+        val currentLocaleTag = AppLocaleManager.getCurrentLocaleTag(this)
+        btnChangeLanguage.text = getString(R.string.lang_btn_badge, AppLocaleManager.getShortBadge(currentLocaleTag))
+        btnChangeLanguage.setOnClickListener { showLanguagePickerDialog(isFirstRun = false) }
+        btnChangeLanguageModels.setOnClickListener { showLanguagePickerDialog(isFirstRun = false) }
+
+        // Banner da fila Wi-Fi
+        cardWifiQueue = findViewById(R.id.card_wifi_queue)
+        txtWifiQueueBody = findViewById(R.id.txt_wifi_queue_body)
+        btnCancelWifiQueue = findViewById(R.id.btn_cancel_wifi_queue)
+        btnCancelWifiQueue.setOnClickListener {
+            clearWifiQueue()
+            Toast.makeText(this, getString(R.string.toast_wifi_queue_cancelled), Toast.LENGTH_SHORT).show()
+        }
 
         // Aba Início
         switchFloatingPill = findViewById(R.id.switch_floating_pill)
@@ -180,7 +226,7 @@ class MainActivity : AppCompatActivity() {
             if (text.isNotBlank()) {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", text))
-                Toast.makeText(this, "Texto copiado para a área de transferência!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_copied_clipboard), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -191,7 +237,7 @@ class MainActivity : AppCompatActivity() {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, text)
                 }
-                startActivity(Intent.createChooser(sendIntent, "Enviar transcrição"))
+                startActivity(Intent.createChooser(sendIntent, getString(R.string.chooser_send_transcript)))
             }
         }
 
@@ -214,7 +260,7 @@ class MainActivity : AppCompatActivity() {
             } else if (!FloatingPillService.isRunning) {
                 startFloatingPillWithChecks()
             } else {
-                Toast.makeText(this, "Botão flutuante já está ativo na tela!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_pill_already_active), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -222,7 +268,7 @@ class MainActivity : AppCompatActivity() {
         rbTurbo = findViewById(R.id.rb_turbo)
         rbAuto = findViewById(R.id.rb_auto)
         btnDownload = findViewById(R.id.btn_download_model)
-        val progressDownload = findViewById<ProgressBar>(R.id.progress_download)
+        progressDownload = findViewById(R.id.progress_download)
         txtStatus = findViewById(R.id.txt_model_status)
 
         val savedModel = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
@@ -270,11 +316,7 @@ class MainActivity : AppCompatActivity() {
                     missing.ifEmpty { listOf(CanarinhoEngineManager.MODEL_SMALL, CanarinhoEngineManager.MODEL_TURBO) }
                 }
             }
-            downloadModelsList(modelsToDownload, btnDownload, progressDownload, txtStatus) {
-                refreshModelStatus()
-                refreshHomeSummary()
-                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
-            }
+            requestDownloadWithNetworkGuard(DownloadTarget.Whisper(modelsToDownload))
         }
 
         // Corretor Contextual Offline (Qwen 2.5 via MediaPipe)
@@ -282,7 +324,7 @@ class MainActivity : AppCompatActivity() {
         rbRefiner05b = findViewById(R.id.rb_refiner_05b)
         rbRefiner15b = findViewById(R.id.rb_refiner_15b)
         btnDownloadRefiner = findViewById(R.id.btn_download_refiner)
-        val progressRefiner = findViewById<ProgressBar>(R.id.progress_refiner_download)
+        progressRefiner = findViewById(R.id.progress_refiner_download)
         txtRefinerStatus = findViewById(R.id.txt_refiner_status)
         val editCustomContext = findViewById<EditText>(R.id.edit_custom_context)
 
@@ -334,29 +376,20 @@ class MainActivity : AppCompatActivity() {
             } else {
                 TextRefinerEngine.REFINER_QWEN_05B
             }
-            downloadRefinerModel(variant, btnDownloadRefiner, progressRefiner, txtRefinerStatus) {
-                prefs.edit()
-                    .putString(CanarinhoEngineManager.KEY_REFINER_VARIANT, variant)
-                    .putBoolean(CanarinhoEngineManager.KEY_AI_REFINER_ENABLED, true)
-                    .apply()
-                switchAiRefiner.isChecked = true
-                refreshRefinerStatus()
-                refreshHomeSummary()
-                sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
-            }
+            requestDownloadWithNetworkGuard(DownloadTarget.Refiner(variant))
         }
 
         refreshRefinerStatus()
 
-        // Idioma
+        // Idioma do ditado
         spinnerLang = findViewById(R.id.spinner_language)
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, languages.map { it.first })
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, dictationLanguages.map { it.first })
         spinnerLang.adapter = adapter
         syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
 
         spinnerLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val code = languages[position].second
+                val code = dictationLanguages[position].second
                 if (prefs.getString("language_code", "pt") != code) {
                     prefs.edit().putString("language_code", code).apply()
                     sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
@@ -371,12 +404,12 @@ class MainActivity : AppCompatActivity() {
         val seekSize = findViewById<SeekBar>(R.id.seek_size)
         val savedSize = prefs.getInt("pill_size_dp", 56)
         seekSize.progress = (savedSize - 36).coerceIn(0, 48)
-        txtSize.text = "Tamanho do botão: ${savedSize} dp"
+        txtSize.text = getString(R.string.label_pill_size, savedSize)
 
         seekSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 val dp = 36 + progress
-                txtSize.text = "Tamanho do botão: ${dp} dp"
+                txtSize.text = getString(R.string.label_pill_size, dp)
                 prefs.edit().putInt("pill_size_dp", dp).apply()
                 sendBroadcast(Intent(CanarinhoEngineManager.ACTION_UPDATE_UI).setPackage(packageName))
             }
@@ -389,12 +422,12 @@ class MainActivity : AppCompatActivity() {
         val seekAlpha = findViewById<SeekBar>(R.id.seek_alpha)
         val savedAlpha = prefs.getInt("pill_alpha_pct", 90)
         seekAlpha.progress = (savedAlpha - 20).coerceIn(0, 80)
-        txtAlpha.text = "Opacidade: ${savedAlpha}%"
+        txtAlpha.text = getString(R.string.label_pill_alpha, savedAlpha)
 
         seekAlpha.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 val pct = 20 + progress
-                txtAlpha.text = "Opacidade: ${pct}%"
+                txtAlpha.text = getString(R.string.label_pill_alpha, pct)
                 prefs.edit().putInt("pill_alpha_pct", pct).apply()
                 sendBroadcast(Intent(CanarinhoEngineManager.ACTION_UPDATE_UI).setPackage(packageName))
             }
@@ -429,12 +462,316 @@ class MainActivity : AppCompatActivity() {
             addAction(CanarinhoEngineManager.ACTION_PILL_STATE_CHANGED)
             addAction(CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(stateReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(stateReceiver, filter)
+        ContextCompat.registerReceiver(this, stateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        // Primeiro uso: escolha obrigatória do idioma do app
+        if (!AppLocaleManager.hasUserChosenLocale(this)) {
+            showLanguagePickerDialog(isFirstRun = true)
         }
     }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::bottomNav.isInitialized) {
+            outState.putInt(KEY_SELECTED_TAB, bottomNav.selectedItemId)
+        }
+    }
+
+    private fun showLanguagePickerDialog(isFirstRun: Boolean) {
+        val tags = listOf(
+            AppLocaleManager.LANG_PT,
+            AppLocaleManager.LANG_EN,
+            AppLocaleManager.LANG_ES
+        )
+        val labels = arrayOf(
+            getString(R.string.lang_option_pt),
+            getString(R.string.lang_option_en),
+            getString(R.string.lang_option_es)
+        )
+        val currentTag = AppLocaleManager.getCurrentLocaleTag(this)
+        val checkedIdx = tags.indexOf(currentTag).coerceAtLeast(0)
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(
+                if (isFirstRun) getString(R.string.lang_dialog_title_first_run)
+                else getString(R.string.lang_dialog_title)
+            )
+            .setCancelable(!isFirstRun)
+
+        if (isFirstRun) {
+            builder.setItems(labels) { dialog, which ->
+                val chosenTag = tags[which]
+                dialog.dismiss()
+                applyLanguageSelection(chosenTag, syncDictation = true)
+            }
+        } else {
+            builder.setSingleChoiceItems(labels, checkedIdx) { dialog, which ->
+                val chosenTag = tags[which]
+                dialog.dismiss()
+                if (chosenTag != currentTag) {
+                    applyLanguageSelection(chosenTag, syncDictation = false)
+                }
+            }
+            builder.setNegativeButton(getString(R.string.lang_cancel), null)
+        }
+        builder.show()
+    }
+
+    private fun applyLanguageSelection(tag: String, syncDictation: Boolean) {
+        AppLocaleManager.selectLanguage(this, tag, syncDictationLanguage = syncDictation)
+        btnChangeLanguage.text = getString(R.string.lang_btn_badge, AppLocaleManager.getShortBadge(tag))
+        if (syncDictation) {
+            syncLanguageSpinner(tag)
+        }
+        sendBroadcast(Intent(CanarinhoEngineManager.ACTION_UPDATE_UI).setPackage(packageName))
+        if (syncDictation) {
+            sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+        }
+    }
+
+    // ==================== PROTEÇÃO DE DADOS MÓVEIS (2x) + FILA WI-FI ====================
+
+    private fun describeDownloadTarget(target: DownloadTarget): Pair<String, String> {
+        return when (target) {
+            is DownloadTarget.Whisper -> {
+                val hasSmall = CanarinhoEngineManager.MODEL_SMALL in target.models
+                val hasTurbo = CanarinhoEngineManager.MODEL_TURBO in target.models
+                when {
+                    hasSmall && hasTurbo -> "Whisper Small + Turbo" to "~1.04 GB"
+                    hasSmall -> "Whisper Small INT8" to "~240 MB"
+                    else -> "Whisper Turbo INT8" to "~800 MB"
+                }
+            }
+            is DownloadTarget.Refiner -> {
+                if (target.variant == TextRefinerEngine.REFINER_QWEN_15B) {
+                    "Qwen 2.5 1.5B" to "~1.5 GB"
+                } else {
+                    "Qwen 2.5 0.5B" to "~521 MB"
+                }
+            }
+        }
+    }
+
+    private fun requestDownloadWithNetworkGuard(target: DownloadTarget) {
+        val (name, size) = describeDownloadTarget(target)
+        when (NetworkGuard.getNetworkState(this)) {
+            NetworkGuard.NetworkState.UNMETERED_WIFI -> {
+                startDownloadTarget(target)
+            }
+            NetworkGuard.NetworkState.OFFLINE -> {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(getString(R.string.net_offline_title))
+                    .setMessage(getString(R.string.net_offline_message, name, size))
+                    .setPositiveButton(getString(R.string.net_btn_wait_wifi)) { _, _ ->
+                        enqueueForWifi(target)
+                    }
+                    .setNegativeButton(getString(R.string.net_btn_close), null)
+                    .show()
+            }
+            NetworkGuard.NetworkState.METERED_OR_CELLULAR -> {
+                // Confirmação 1 de 2
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(getString(R.string.net_mobile_title_step1))
+                    .setMessage(getString(R.string.net_mobile_message_step1, name, size))
+                    .setPositiveButton(getString(R.string.net_btn_wait_wifi)) { _, _ ->
+                        enqueueForWifi(target)
+                    }
+                    .setNeutralButton(getString(R.string.net_btn_use_mobile_step1)) { _, _ ->
+                        showSecondMobileDataConfirmation(target, name, size)
+                    }
+                    .setNegativeButton(getString(R.string.lang_cancel), null)
+                    .show()
+            }
+        }
+    }
+
+    private fun showSecondMobileDataConfirmation(target: DownloadTarget, name: String, size: String) {
+        // Confirmação 2 de 2 (dupla segurança contra consumo acidental de dados móveis)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.net_mobile_title_step2))
+            .setMessage(getString(R.string.net_mobile_message_step2, name, size))
+            .setPositiveButton(getString(R.string.net_btn_confirm_mobile_step2)) { _, _ ->
+                startDownloadTarget(target)
+            }
+            .setNeutralButton(getString(R.string.net_btn_wait_wifi)) { _, _ ->
+                enqueueForWifi(target)
+            }
+            .setNegativeButton(getString(R.string.lang_cancel), null)
+            .show()
+    }
+
+    private fun startDownloadTarget(target: DownloadTarget) {
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        when (target) {
+            is DownloadTarget.Whisper -> {
+                if (isDownloading) return
+                downloadModelsList(target.models, btnDownload, progressDownload, txtStatus) {
+                    refreshModelStatus()
+                    refreshHomeSummary()
+                    sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+                    tryProcessWifiQueueIfConnected()
+                }
+            }
+            is DownloadTarget.Refiner -> {
+                if (isDownloadingRefiner) return
+                downloadRefinerModel(target.variant, btnDownloadRefiner, progressRefiner, txtRefinerStatus) {
+                    prefs.edit()
+                        .putString(CanarinhoEngineManager.KEY_REFINER_VARIANT, target.variant)
+                        .putBoolean(CanarinhoEngineManager.KEY_AI_REFINER_ENABLED, true)
+                        .apply()
+                    switchAiRefiner.isChecked = true
+                    refreshRefinerStatus()
+                    refreshHomeSummary()
+                    sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+                    tryProcessWifiQueueIfConnected()
+                }
+            }
+        }
+    }
+
+    private fun enqueueForWifi(target: DownloadTarget) {
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        when (target) {
+            is DownloadTarget.Whisper -> {
+                prefs.edit().putString(KEY_WIFI_QUEUE_WHISPER, target.models.joinToString(",")).apply()
+            }
+            is DownloadTarget.Refiner -> {
+                prefs.edit().putString(KEY_WIFI_QUEUE_REFINER, target.variant).apply()
+            }
+        }
+        val (name, _) = describeDownloadTarget(target)
+        Toast.makeText(this, getString(R.string.toast_wifi_queued, name), Toast.LENGTH_LONG).show()
+        refreshWifiQueueUi()
+        ensureWifiWatcherRegistered()
+    }
+
+    private fun clearWifiQueue() {
+        getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_WIFI_QUEUE_WHISPER)
+            .remove(KEY_WIFI_QUEUE_REFINER)
+            .apply()
+        unregisterWifiWatcher()
+        refreshWifiQueueUi()
+    }
+
+    private fun hasPendingWifiQueue(): Boolean {
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        val w = prefs.getString(KEY_WIFI_QUEUE_WHISPER, "") ?: ""
+        val r = prefs.getString(KEY_WIFI_QUEUE_REFINER, "") ?: ""
+        return w.isNotBlank() || r.isNotBlank()
+    }
+
+    private fun refreshWifiQueueUi() {
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        val wStr = prefs.getString(KEY_WIFI_QUEUE_WHISPER, "") ?: ""
+        val rStr = prefs.getString(KEY_WIFI_QUEUE_REFINER, "") ?: ""
+
+        val names = mutableListOf<String>()
+        var approxMb = 0
+        if (wStr.isNotBlank()) {
+            val models = wStr.split(",").filter { it.isNotBlank() }
+            if (CanarinhoEngineManager.MODEL_SMALL in models) {
+                names.add("Whisper Small")
+                approxMb += 240
+            }
+            if (CanarinhoEngineManager.MODEL_TURBO in models) {
+                names.add("Whisper Turbo")
+                approxMb += 800
+            }
+        }
+        if (rStr.isNotBlank()) {
+            if (rStr == TextRefinerEngine.REFINER_QWEN_15B) {
+                names.add("Qwen 2.5 1.5B")
+                approxMb += 1500
+            } else {
+                names.add("Qwen 2.5 0.5B")
+                approxMb += 521
+            }
+        }
+
+        if (names.isEmpty()) {
+            cardWifiQueue.visibility = View.GONE
+        } else {
+            val sizeLabel = if (approxMb >= 1000) {
+                String.format(java.util.Locale.getDefault(), "~%.2f GB", approxMb / 1000f)
+            } else {
+                "~$approxMb MB"
+            }
+            txtWifiQueueBody.text = getString(
+                R.string.wifi_queue_banner_body,
+                names.joinToString(" + "),
+                sizeLabel
+            )
+            cardWifiQueue.visibility = View.VISIBLE
+        }
+    }
+
+    private fun ensureWifiWatcherRegistered() {
+        if (!hasPendingWifiQueue()) {
+            unregisterWifiWatcher()
+            return
+        }
+        if (NetworkGuard.isUnmeteredWifiAvailable(this)) {
+            tryProcessWifiQueueIfConnected()
+            return
+        }
+        if (wifiCallback == null) {
+            wifiCallback = NetworkGuard.registerUnmeteredWifiCallback(this) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        tryProcessWifiQueueIfConnected()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun unregisterWifiWatcher() {
+        NetworkGuard.unregisterCallback(this, wifiCallback)
+        wifiCallback = null
+    }
+
+    private fun tryProcessWifiQueueIfConnected() {
+        if (!hasPendingWifiQueue()) {
+            unregisterWifiWatcher()
+            refreshWifiQueueUi()
+            return
+        }
+        if (!NetworkGuard.isUnmeteredWifiAvailable(this)) {
+            refreshWifiQueueUi()
+            return
+        }
+
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        val wStr = prefs.getString(KEY_WIFI_QUEUE_WHISPER, "") ?: ""
+        val rStr = prefs.getString(KEY_WIFI_QUEUE_REFINER, "") ?: ""
+
+        var startedAny = false
+        if (wStr.isNotBlank() && !isDownloading) {
+            val models = wStr.split(",").filter { it.isNotBlank() }
+            prefs.edit().remove(KEY_WIFI_QUEUE_WHISPER).apply()
+            if (models.isNotEmpty()) {
+                startedAny = true
+                startDownloadTarget(DownloadTarget.Whisper(models))
+            }
+        }
+        if (rStr.isNotBlank() && !isDownloadingRefiner) {
+            prefs.edit().remove(KEY_WIFI_QUEUE_REFINER).apply()
+            startedAny = true
+            startDownloadTarget(DownloadTarget.Refiner(rStr))
+        }
+
+        if (startedAny) {
+            Toast.makeText(this, getString(R.string.toast_wifi_connected_starting), Toast.LENGTH_SHORT).show()
+        }
+        refreshWifiQueueUi()
+        if (!hasPendingWifiQueue()) {
+            unregisterWifiWatcher()
+        }
+    }
+
+    // ==================== NAVEGAÇÃO & UI ====================
 
     private fun showTab(itemId: Int) {
         scrollHome.visibility = if (itemId == R.id.nav_home) View.VISIBLE else View.GONE
@@ -447,7 +784,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            Toast.makeText(this, "Não foi possível abrir o navegador.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_browser_error), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -458,6 +795,9 @@ class MainActivity : AppCompatActivity() {
         refreshRefinerStatus()
         refreshLastTranscriptUi()
         refreshHomeSummary()
+        refreshWifiQueueUi()
+        ensureWifiWatcherRegistered()
+
         val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         syncLanguageSpinner(prefs.getString("language_code", "pt") ?: "pt")
 
@@ -489,20 +829,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHomeSummary() {
-        val micStatus = if (hasMicPermission()) "Microfone ✓" else "Microfone pendente"
-        val overlayStatus = if (Settings.canDrawOverlays(this)) "Sobreposição ✓" else "Sobreposição pendente"
+        val micStatus = getString(if (hasMicPermission()) R.string.summary_mic_ok else R.string.summary_mic_pending)
+        val overlayStatus = getString(
+            if (Settings.canDrawOverlays(this)) R.string.summary_overlay_ok else R.string.summary_overlay_pending
+        )
         val modelMode = when {
-            rbSmall.isChecked -> "Whisper Small"
-            rbAuto.isChecked -> "Modo Híbrido (Small + Turbo)"
-            else -> "Whisper Turbo"
+            rbSmall.isChecked -> getString(R.string.summary_mode_small)
+            rbAuto.isChecked -> getString(R.string.summary_mode_hybrid)
+            else -> getString(R.string.summary_mode_turbo)
         }
         val refinerInstalled = TextRefinerEngine.resolveInstalledModelFile(this) != null
         val aiStatus = when {
-            !switchAiRefiner.isChecked -> "Corretor IA desligado"
-            refinerInstalled -> "Corretor IA local ✓"
-            else -> "Limpeza leve ativa"
+            !switchAiRefiner.isChecked -> getString(R.string.summary_ai_off)
+            refinerInstalled -> getString(R.string.summary_ai_on)
+            else -> getString(R.string.summary_ai_light)
         }
-        txtHomeSummary.text = "$micStatus • $overlayStatus\nMotor: $modelMode • $aiStatus"
+        txtHomeSummary.text = getString(R.string.summary_format, micStatus, overlayStatus, modelMode, aiStatus)
     }
 
     private fun getSavedLastTranscript(): String {
@@ -516,15 +858,11 @@ class MainActivity : AppCompatActivity() {
         val modelUsed = prefs.getString(CanarinhoEngineManager.KEY_LAST_MODEL_USED, "") ?: ""
         val hasText = text.isNotBlank()
         txtLastTranscriptHeader.text = if (hasText && modelUsed.isNotBlank()) {
-            "Última Transcrição • ${modelUsed.uppercase()}"
+            getString(R.string.last_transcript_header_model, modelUsed.uppercase())
         } else {
-            "Última Transcrição"
+            getString(R.string.last_transcript_header)
         }
-        txtLastTranscript.text = if (hasText) {
-            text
-        } else {
-            "Toque no botão flutuante para gravar. O texto transcrito ficará disponível aqui e na sua área de transferência."
-        }
+        txtLastTranscript.text = if (hasText) text else getString(R.string.last_transcript_empty)
         btnCopyLast.isEnabled = hasText
         btnSendLast.isEnabled = hasText
     }
@@ -543,11 +881,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (!Settings.canDrawOverlays(this)) {
             pendingStartPill = true
-            Toast.makeText(
-                this,
-                "Conceda permissão de sobreposição para exibir o botão flutuante.",
-                Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(this, getString(R.string.toast_grant_overlay), Toast.LENGTH_LONG).show()
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName")
@@ -581,25 +915,21 @@ class MainActivity : AppCompatActivity() {
         updatingSwitchProgrammatically = true
         switchFloatingPill.isChecked = active
         updatingSwitchProgrammatically = false
-        txtPillStatus.text = if (active) {
-            "Ativo na tela • copia para a área de transferência e exibe o atalho 'Enviar'. Segure a pílula por 1s ou toque no bloco das Configurações Rápidas para ocultar."
-        } else {
-            "Oculto • ative aqui ou pelo bloco 'Pílula Canarinho' nas Configurações Rápidas quando quiser ditar."
-        }
+        txtPillStatus.text = getString(if (active) R.string.pill_status_active else R.string.pill_status_hidden)
     }
 
     private fun refreshPermissionStatus() {
-        btnPermMic.text = if (hasMicPermission()) "Microfone Permitido ✓" else "Permitir Microfone"
+        btnPermMic.text = getString(
+            if (hasMicPermission()) R.string.btn_perm_mic_granted else R.string.btn_perm_mic_request
+        )
         val hasOverlay = Settings.canDrawOverlays(this)
-        btnPermOverlay.text = if (hasOverlay) {
-            "Sobreposição Permitida ✓ (Botão Flutuante)"
-        } else {
-            "Permitir Sobreposição (Botão Flutuante)"
-        }
+        btnPermOverlay.text = getString(
+            if (hasOverlay) R.string.btn_perm_overlay_granted else R.string.btn_perm_overlay_request
+        )
     }
 
     private fun syncLanguageSpinner(langCode: String) {
-        val idx = languages.indexOfFirst { it.second == langCode }.coerceAtLeast(0)
+        val idx = dictationLanguages.indexOfFirst { it.second == langCode }.coerceAtLeast(0)
         if (spinnerLang.selectedItemPosition != idx) {
             spinnerLang.setSelection(idx, false)
         }
@@ -614,17 +944,17 @@ class MainActivity : AppCompatActivity() {
             val turboTag = if (hasTurbo) "Turbo ✓" else "Turbo ✗"
             when {
                 hasSmall && hasTurbo -> {
-                    txtStatus.text = "Status: Modo Híbrido completo ($smallTag • $turboTag)!\nComandos curtos usam Small; frases longas/complexas usam Turbo."
-                    btnDownload.text = "Modelos Small + Turbo Instalados (Rebaixar)"
+                    txtStatus.text = getString(R.string.status_hybrid_complete, smallTag, turboTag)
+                    btnDownload.text = getString(R.string.btn_hybrid_reinstall)
                 }
                 hasSmall || hasTurbo -> {
                     val missing = if (!hasSmall) "SMALL (~240 MB)" else "TURBO (~800 MB)"
-                    txtStatus.text = "Status: Modo Híbrido parcial ($smallTag • $turboTag). Baixe o $missing para alternância completa."
-                    btnDownload.text = "Baixar Modelo Faltante ($missing)"
+                    txtStatus.text = getString(R.string.status_hybrid_partial, smallTag, turboTag, missing)
+                    btnDownload.text = getString(R.string.btn_download_missing, missing)
                 }
                 else -> {
-                    txtStatus.text = "Status: Nenhum modelo instalado. Toque acima para baixar Small + Turbo."
-                    btnDownload.text = "Baixar Modelos Small + Turbo"
+                    txtStatus.text = getString(R.string.status_no_models)
+                    btnDownload.text = getString(R.string.btn_download_both)
                 }
             }
             return
@@ -634,11 +964,11 @@ class MainActivity : AppCompatActivity() {
         val installed = WhisperEngine.isModelInstalled(this, selected)
         val modelDir = WhisperEngine.getModelDir(this, selected)
         if (installed) {
-            txtStatus.text = "Status: Modelo ${selected.uppercase()} instalado e ativo!\nPasta: ${modelDir.absolutePath}"
-            btnDownload.text = "Modelo ${selected.uppercase()} Já Instalado (Rebaixar)"
+            txtStatus.text = getString(R.string.status_model_installed, selected.uppercase(), modelDir.absolutePath)
+            btnDownload.text = getString(R.string.btn_model_reinstall, selected.uppercase())
         } else {
-            txtStatus.text = "Status: Modelo ${selected.uppercase()} não encontrado. Toque acima para baixar (sem permissão de armazenamento)."
-            btnDownload.text = "Baixar Modelo ${selected.uppercase()}"
+            txtStatus.text = getString(R.string.status_model_missing, selected.uppercase())
+            btnDownload.text = getString(R.string.btn_download_single, selected.uppercase())
         }
     }
 
@@ -652,12 +982,14 @@ class MainActivity : AppCompatActivity() {
         val label = if (variant == TextRefinerEngine.REFINER_QWEN_15B) "Qwen 2.5 1.5B" else "Qwen 2.5 0.5B"
         val installed = TextRefinerEngine.isRefinerInstalled(this, variant)
         if (installed) {
-            val activeText = if (switchAiRefiner.isChecked) "ativo!" else "instalado (desligado acima)."
-            txtRefinerStatus.text = "Status: Corretor IA $label $activeText"
-            btnDownloadRefiner.text = "$label Já Instalado (Rebaixar)"
+            val activeText = getString(
+                if (switchAiRefiner.isChecked) R.string.refiner_active_suffix else R.string.refiner_disabled_suffix
+            )
+            txtRefinerStatus.text = getString(R.string.status_refiner_installed, label, activeText)
+            btnDownloadRefiner.text = getString(R.string.btn_refiner_reinstall, label)
         } else {
-            txtRefinerStatus.text = "Status: Corretor IA $label não instalado (usando apenas limpeza básica)."
-            btnDownloadRefiner.text = "Baixar $label Offline"
+            txtRefinerStatus.text = getString(R.string.status_refiner_missing, label)
+            btnDownloadRefiner.text = getString(R.string.btn_download_refiner_named, label)
         }
     }
 
@@ -680,15 +1012,19 @@ class MainActivity : AppCompatActivity() {
         val label = if (variant == TextRefinerEngine.REFINER_QWEN_15B) "Qwen 2.5 1.5B" else "Qwen 2.5 0.5B"
 
         uiScope.launch(Dispatchers.IO) {
+            val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
             try {
-                val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
                 withContext(Dispatchers.Main) {
-                    status.text = "Baixando $label (0%)..."
+                    status.text = getString(R.string.download_refiner_start, label)
                 }
                 val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
                     connectTimeout = 20000
                     readTimeout = 45000
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    throw IOException("HTTP $code")
                 }
                 val total = conn.contentLengthLong
                 var lastPct = -1
@@ -704,11 +1040,17 @@ class MainActivity : AppCompatActivity() {
                                 val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                                 if (pct != lastPct) {
                                     lastPct = pct
-                                    val mbDone = downloaded / (1024 * 1024)
-                                    val mbTotal = total / (1024 * 1024)
+                                    val mbDone = (downloaded / (1024 * 1024)).toInt()
+                                    val mbTotal = (total / (1024 * 1024)).toInt()
                                     withContext(Dispatchers.Main) {
                                         bar.progress = pct
-                                        status.text = "Baixando $label: $pct% ($mbDone / $mbTotal MB)..."
+                                        status.text = getString(
+                                            R.string.download_refiner_progress,
+                                            label,
+                                            pct,
+                                            mbDone,
+                                            mbTotal
+                                        )
                                     }
                                 }
                             }
@@ -727,11 +1069,12 @@ class MainActivity : AppCompatActivity() {
                     onComplete()
                 }
             } catch (e: Exception) {
+                if (tmpFile.exists()) tmpFile.delete()
                 withContext(Dispatchers.Main) {
                     isDownloadingRefiner = false
                     btn.isEnabled = true
                     bar.visibility = View.GONE
-                    status.text = "Erro ao baixar corretor IA: ${e.message}."
+                    status.text = getString(R.string.download_refiner_error, e.message ?: "")
                 }
             }
         }
@@ -764,18 +1107,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         uiScope.launch(Dispatchers.IO) {
+            var currentTmp: File? = null
             try {
                 for ((idx, item) in allFiles.withIndex()) {
                     val (label, urlStr, outFile) = item
                     val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
+                    currentTmp = tmpFile
                     withContext(Dispatchers.Main) {
                         bar.progress = 0
-                        status.text = "Baixando $label • arquivo ${idx + 1}/${allFiles.size} (${outFile.name})..."
+                        status.text = getString(
+                            R.string.download_whisper_progress,
+                            label,
+                            idx + 1,
+                            allFiles.size,
+                            outFile.name
+                        )
                     }
                     val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                         instanceFollowRedirects = true
                         connectTimeout = 15000
                         readTimeout = 30000
+                    }
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        throw IOException("HTTP $code")
                     }
                     val total = conn.contentLengthLong
                     conn.inputStream.use { input ->
@@ -798,6 +1153,7 @@ class MainActivity : AppCompatActivity() {
                         tmpFile.copyTo(outFile, overwrite = true)
                         tmpFile.delete()
                     }
+                    currentTmp = null
                 }
                 withContext(Dispatchers.Main) {
                     isDownloading = false
@@ -806,11 +1162,12 @@ class MainActivity : AppCompatActivity() {
                     onComplete()
                 }
             } catch (e: Exception) {
+                currentTmp?.let { if (it.exists()) it.delete() }
                 withContext(Dispatchers.Main) {
                     isDownloading = false
                     btn.isEnabled = true
                     bar.visibility = View.GONE
-                    status.text = "Erro ao baixar: ${e.message}. Verifique sua conexão com a internet."
+                    status.text = getString(R.string.download_error, e.message ?: "")
                 }
             }
         }
@@ -818,6 +1175,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterWifiWatcher()
         try {
             unregisterReceiver(stateReceiver)
         } catch (_: Exception) {
@@ -826,6 +1184,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val KEY_SELECTED_TAB = "selected_tab"
+        private const val KEY_WIFI_QUEUE_WHISPER = "wifi_queue_whisper_models"
+        private const val KEY_WIFI_QUEUE_REFINER = "wifi_queue_refiner_variant"
+
         private const val GITHUB_REPO_URL = "https://github.com/paulohcprado/canarinho"
         private const val GITHUB_ISSUES_URL = "https://github.com/paulohcprado/canarinho/issues"
         private const val GITHUB_NEW_ISSUE_URL = "https://github.com/paulohcprado/canarinho/issues/new/choose"

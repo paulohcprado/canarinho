@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="#161822"
@@ -19,7 +20,7 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:contentDescription="Canarinho"
+            android:contentDescription="@string/app_name"
             android:src="@drawable/ic_canarinho_fg" />
 
         <TextView
@@ -30,7 +31,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Canarinho Voz"
+            android:text="@string/ime_name"
             android:textColor="#E2E5F0"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -133,11 +134,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_ime_record_idle"
-                android:contentDescription="Gravar ou parar ditado"
+                android:contentDescription="@string/cd_record_or_stop"
                 android:padding="18dp"
                 android:scaleType="fitCenter"
                 android:src="@android:drawable/ic_btn_speak_now"
-                android:tint="#FFFFFF" />
+                app:tint="#FFFFFF" />
 
             <org.canarinho.voice.ui.ProcessingProgressView
                 android:id="@+id/ime_progress"
@@ -166,7 +167,7 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="6dp"
         android:layout_marginBottom="10dp"
-        android:text="Toque para ditar"
+        android:text="@string/ime_hint_tap_to_dictate"
         android:textColor="#9AA0B8"
         android:textSize="12sp" />
 
@@ -184,7 +185,7 @@
             android:layout_weight="1.15"
             android:background="@drawable/bg_ime_action_btn"
             android:gravity="center"
-            android:text="⌨ Teclado"
+            android:text="@string/ime_btn_keyboard"
             android:textColor="#E2E5F0"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -197,7 +198,7 @@
             android:layout_weight="1.4"
             android:background="@drawable/bg_ime_action_btn"
             android:gravity="center"
-            android:text="Espaço"
+            android:text="@string/ime_btn_space"
             android:textColor="#E2E5F0"
             android:textSize="12sp" />
 
@@ -220,7 +221,7 @@
             android:layout_weight="1.0"
             android:background="@drawable/bg_ime_chip_active"
             android:gravity="center"
-            android:text="↵ Enviar"
+            android:text="@string/ime_btn_send"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />

@@ -1,10 +1,216 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Identidade / Serviços -->
     <string name="app_name">Canarinho</string>
     <string name="ime_name">Canarinho Voz</string>
     <string name="ime_subtype_voice">Ditado por Voz (Offline)</string>
     <string name="tile_label">Pílula Canarinho</string>
+    <string name="tile_active">Ativa</string>
+    <string name="tile_inactive">Desativada</string>
     <string name="pill_notification_channel">Pílula Flutuante Canarinho</string>
     <string name="pill_notification_title">Canarinho ativo</string>
     <string name="pill_notification_text">Toque aqui ou no atalho rápido para fechar a pílula</string>
+    <string name="cd_app_logo">Logo Canarinho</string>
+    <string name="cd_dictate_text">Ditar texto</string>
+    <string name="cd_record_or_stop">Gravar ou parar ditado</string>
+    <string name="cd_change_language">Alterar idioma do aplicativo</string>
+
+    <!-- Navegação inferior -->
+    <string name="nav_home">Início</string>
+    <string name="nav_models">Modelos</string>
+    <string name="nav_help">Dúvidas</string>
+    <string name="nav_about">Sobre</string>
+
+    <!-- Seletor de idioma (1º uso e troca posterior) -->
+    <string name="lang_dialog_title_first_run">Idioma • Language</string>
+    <string name="lang_dialog_title">Escolher Idioma</string>
+    <string name="lang_option_pt">🇧🇷 Português (Brasil)</string>
+    <string name="lang_option_en">🇺🇸 English</string>
+    <string name="lang_option_es">🇪🇸 Español</string>
+    <string name="lang_btn_badge">🌐 %1$s</string>
+    <string name="lang_change_button_full">🌐 Alterar Idioma do App (Português)</string>
+    <string name="lang_cancel">Cancelar</string>
+
+    <!-- Cabeçalho e Aba 1: Início -->
+    <string name="app_title_version">Canarinho v%1$s</string>
+    <string name="hw_detecting">Detectando processador...</string>
+    <string name="hw_info_format">Chip: %1$s • %2$d núcleos • %3$d GB RAM (%4$d threads)</string>
+    <string name="home_privacy_title" formatted="false">🔒 Privacy by Design • 100% Offline</string>
+    <string name="home_privacy_body">Nenhuma aplicação de alto desempenho deveria estar acima da sua segurança. Todo o processamento de voz e contexto ocorre localmente no seu aparelho — compatível com aplicativos bancários, carteiras digitais/cripto, ferramentas corporativas de trabalho e qualquer app pessoal.</string>
+
+    <string name="switch_floating_pill">Botão Flutuante (Sob Demanda)</string>
+    <string name="switch_auto_start_boot">Iniciar após reiniciar o celular (atraso de 1 min)</string>
+    <string name="pill_status_active">Ativo na tela • copia para a área de transferência e exibe o atalho \'Enviar\'. Segure a pílula por 1s ou toque no bloco das Configurações Rápidas para ocultar.</string>
+    <string name="pill_status_hidden">Oculto • ative aqui ou pelo bloco \'Pílula Canarinho\' nas Configurações Rápidas quando quiser ditar.</string>
+
+    <string name="last_transcript_header">Última Transcrição</string>
+    <string name="last_transcript_header_model">Última Transcrição • %1$s</string>
+    <string name="last_transcript_empty">Toque no botão flutuante para gravar. O texto transcrito ficará disponível aqui e na sua área de transferência.</string>
+    <string name="btn_copy">Copiar</string>
+    <string name="btn_send">Enviar</string>
+    <string name="toast_copied_clipboard">Texto copiado para a área de transferência!</string>
+    <string name="chooser_send_transcript">Enviar transcrição</string>
+
+    <string name="system_status_title">Status do Sistema</string>
+    <string name="system_status_checking">Verificando permissões e modelos...</string>
+    <string name="btn_go_models">Configurar Permissões, Modelos e IA</string>
+    <string name="summary_mic_ok">Microfone ✓</string>
+    <string name="summary_mic_pending">Microfone pendente</string>
+    <string name="summary_overlay_ok">Sobreposição ✓</string>
+    <string name="summary_overlay_pending">Sobreposição pendente</string>
+    <string name="summary_mode_small">Whisper Small</string>
+    <string name="summary_mode_turbo">Whisper Turbo</string>
+    <string name="summary_mode_hybrid">Modo Híbrido (Small + Turbo)</string>
+    <string name="summary_ai_off">Corretor IA desligado</string>
+    <string name="summary_ai_on">Corretor IA local ✓</string>
+    <string name="summary_ai_light">Limpeza leve ativa</string>
+    <string name="summary_format">%1$s • %2$s\nMotor: %3$s • %4$s</string>
+
+    <!-- Aba 2: Modelos & Configurações -->
+    <string name="models_screen_title">Modelos e Configurações</string>
+    <string name="section_permissions">1. Permissões (Sem Acessibilidade)</string>
+    <string name="btn_perm_mic_request">Permitir Microfone</string>
+    <string name="btn_perm_mic_granted">Microfone Permitido ✓</string>
+    <string name="btn_perm_overlay_request">Permitir Sobreposição (Botão Flutuante)</string>
+    <string name="btn_perm_overlay_granted">Sobreposição Permitida ✓ (Botão Flutuante)</string>
+    <string name="toast_pill_already_active">Botão flutuante já está ativo na tela!</string>
+    <string name="toast_grant_overlay">Conceda permissão de sobreposição para exibir o botão flutuante.</string>
+
+    <string name="section_voice_model">2. Modelo de Voz (Offline)</string>
+    <string name="rb_whisper_small">Whisper Small INT8 (Mais rápido, menor precisão • ~240 MB)</string>
+    <string name="rb_whisper_turbo">Whisper Turbo INT8 (Recomendado • ~800 MB)</string>
+    <string name="rb_whisper_auto">Automático / Híbrido (Small só p/ comandos ≤ 3.5s • Turbo p/ o resto)</string>
+    <string name="btn_download_selected">Baixar Modelo Selecionado</string>
+    <string name="status_checking_models">Verificando modelos...</string>
+    <string name="status_hybrid_complete">Status: Modo Híbrido completo (%1$s • %2$s)!\nComandos curtos usam Small; frases longas/complexas usam Turbo.</string>
+    <string name="btn_hybrid_reinstall">Modelos Small + Turbo Instalados (Rebaixar)</string>
+    <string name="status_hybrid_partial">Status: Modo Híbrido parcial (%1$s • %2$s). Baixe o %3$s para alternância completa.</string>
+    <string name="btn_download_missing">Baixar Modelo Faltante (%1$s)</string>
+    <string name="status_no_models">Status: Nenhum modelo instalado. Toque acima para baixar Small + Turbo.</string>
+    <string name="btn_download_both">Baixar Modelos Small + Turbo</string>
+    <string name="status_model_installed">Status: Modelo %1$s instalado e ativo!\nPasta: %2$s</string>
+    <string name="btn_model_reinstall">Modelo %1$s Já Instalado (Rebaixar)</string>
+    <string name="status_model_missing">Status: Modelo %1$s não encontrado. Toque acima para baixar (sem permissão de armazenamento).</string>
+    <string name="btn_download_single">Baixar Modelo %1$s</string>
+    <string name="download_whisper_progress">Baixando %1$s • arquivo %2$d/%3$d (%4$s)...</string>
+    <string name="download_error">Erro ao baixar: %1$s. Verifique sua conexão com a internet.</string>
+
+    <string name="section_ai_refiner">3. Corretor Contextual Offline (IA Local)</string>
+    <string name="switch_ai_refiner_label">Validar contexto e corrigir erros com IA</string>
+    <string name="rb_refiner_05b">Qwen 2.5 0.5B INT8 (Rápido • ~521 MB)</string>
+    <string name="rb_refiner_15b">Qwen 2.5 1.5B INT8 (Melhor contexto • ~1.5 GB)</string>
+    <string name="btn_download_refiner_default">Baixar Corretor IA Offline</string>
+    <string name="status_checking_refiner">Verificando corretor contextual...</string>
+    <string name="refiner_active_suffix">ativo!</string>
+    <string name="refiner_disabled_suffix">instalado (desligado acima).</string>
+    <string name="status_refiner_installed">Status: Corretor IA %1$s %2$s</string>
+    <string name="btn_refiner_reinstall">%1$s Já Instalado (Rebaixar)</string>
+    <string name="status_refiner_missing">Status: Corretor IA %1$s não instalado (usando apenas limpeza básica).</string>
+    <string name="btn_download_refiner_named">Baixar %1$s Offline</string>
+    <string name="download_refiner_start">Baixando %1$s (0%%)...</string>
+    <string name="download_refiner_progress">Baixando %1$s: %2$d%% (%3$d / %4$d MB)...</string>
+    <string name="download_refiner_error">Erro ao baixar corretor IA: %1$s.</string>
+    <string name="hint_custom_context">Contexto / termos pessoais (ex.: termos técnicos, nomes próprios, siglas do trabalho, projetos)</string>
+
+    <string name="section_dictation_language">4. Idioma do Ditado e do App</string>
+    <string name="dictation_lang_pt">Português (Rápido / Fixo)</string>
+    <string name="dictation_lang_en">Inglês / English (Rápido / Fixo)</string>
+    <string name="dictation_lang_es">Espanhol / Español (Rápido / Fixo)</string>
+    <string name="dictation_lang_auto">Automático (Detecta idioma falado)</string>
+
+    <string name="section_pill_appearance">5. Aparência do Botão Flutuante</string>
+    <string name="label_pill_size">Tamanho do botão: %1$d dp</string>
+    <string name="label_pill_alpha">Opacidade: %1$d%%</string>
+
+    <!-- Proteção de Dados Móveis (Confirmação 2x + Aguardar Wi-Fi) -->
+    <string name="net_mobile_title_step1">⚠️ Você está usando dados móveis</string>
+    <string name="net_mobile_message_step1">O download de %1$s tem aproximadamente %2$s e você não está conectado a um Wi-Fi ilimitado.\n\nBaixar agora pode consumir sua franquia de dados móveis. Deseja aguardar uma conexão Wi-Fi ou continuar mesmo assim?</string>
+    <string name="net_btn_wait_wifi">Aguardar Wi-Fi</string>
+    <string name="net_btn_use_mobile_step1">Baixar nos dados móveis</string>
+    <string name="net_mobile_title_step2">⚠️ Confirmação final (2 de 2)</string>
+    <string name="net_mobile_message_step2">Tem certeza absoluta que deseja baixar %1$s (%2$s) sem Wi-Fi?\n\nEsse tráfego será descontado diretamente do seu plano de dados móveis agora.</string>
+    <string name="net_btn_confirm_mobile_step2">Sim, baixar sem Wi-Fi</string>
+    <string name="net_offline_title">📡 Sem conexão com a internet</string>
+    <string name="net_offline_message">Não foi detectada conexão ativa para baixar %1$s (%2$s).\n\nVocê pode deixar na fila para iniciar automaticamente assim que conectar a um Wi-Fi.</string>
+    <string name="net_btn_close">Fechar</string>
+    <string name="wifi_queue_banner_title">📶 Aguardando Wi-Fi para baixar automaticamente</string>
+    <string name="wifi_queue_banner_body">Na fila: %1$s (%2$s). O download começará assim que um Wi-Fi ilimitado conectar.</string>
+    <string name="wifi_queue_btn_cancel">Cancelar espera por Wi-Fi</string>
+    <string name="toast_wifi_queued">Download de %1$s agendado para iniciar assim que o Wi-Fi conectar.</string>
+    <string name="toast_wifi_queue_cancelled">Espera por Wi-Fi cancelada.</string>
+    <string name="toast_wifi_connected_starting">Wi-Fi detectado! Iniciando download agendado...</string>
+
+    <!-- Aba 3: Dúvidas & Suporte -->
+    <string name="help_screen_title">Dúvidas Frequentes e Suporte</string>
+    <string name="faq_q1">Por que o Canarinho não bloqueia bancos, carteiras cripto ou apps corporativos?</string>
+    <string name="faq_a1">Porque removemos completamente a permissão de Acessibilidade (BIND_ACCESSIBILITY_SERVICE) e o acesso amplo a arquivos. O Canarinho segue Privacy by Design: ele não lê sua tela, não intercepta senhas nem interfere em aplicativos bancários, movimentação financeira, carteiras de criptomoedas, ferramentas corporativas de e-mail/colaboração ou qualquer app pessoal.</string>
+    <string name="faq_q2">Como oculto e reativo o botão flutuante rapidamente?</string>
+    <string name="faq_a2">• Para ocultar: segure o botão flutuante parado por ~1 segundo, toque na notificação ou desligue no bloco \'Pílula Canarinho\' nas Configurações Rápidas.\n• Para reativar: toque no bloco \'Pílula Canarinho\' nas Configurações Rápidas ou na aba Início do app.\n• Após reiniciar o celular, o Canarinho reaparece automaticamente após 1 minuto (se a chave estiver ligada).</string>
+    <string name="faq_q3">Falas longas (acima de 1 minuto) funcionam sem cortar?</string>
+    <string name="faq_a3" formatted="false">Sim! O áudio é dividido automaticamente em blocos de até 26 segundos nas pausas naturais da sua fala e reunido sem repetir palavras, mostrando o progresso de 0% a 100% no anel dourado.</string>
+    <string name="faq_q4">Qual modelo escolher (Turbo, Small ou Corretor IA)?</string>
+    <string name="faq_a4">• Whisper Turbo INT8: recomendado para máxima fidelidade e pontuação.\n• Whisper Small INT8: mais leve e rápido, bom para comandos curtos ou aparelhos com menos RAM.\n• Corretor Contextual (Qwen 2.5): opcional e determinístico com trava de fidelidade — corrige concordância, acentos e termos do seu Contexto Pessoal sem alterar o sentido.</string>
+    <string name="faq_q5">Meus áudios ou textos vão para algum servidor?</string>
+    <string name="faq_a5">Nunca. A internet (somente HTTPS, com aviso duplo caso você esteja nos dados móveis) é usada exclusivamente quando você baixa modelos públicos de IA (Hugging Face). O backup em nuvem do Android fica desativado por padrão e todo áudio é processado em RAM local e descartado logo após transcrever.</string>
+    <string name="support_card_title">Suporte, Bugs e Sugestões (GitHub)</string>
+    <string name="support_card_body">Encontrou um problema, tem uma dúvida técnica ou quer sugerir uma melhoria? Todo o suporte é aberto e transparente pelo GitHub Issues.</string>
+    <string name="btn_support_issues">Abrir Suporte / GitHub Issues</string>
+    <string name="btn_support_new_bug">Relatar um Bug Agora</string>
+    <string name="btn_support_wiki">Ler Documentação Completa (Wiki)</string>
+    <string name="toast_browser_error">Não foi possível abrir o navegador.</string>
+
+    <!-- Aba 4: Sobre & Manifesto -->
+    <string name="about_screen_title">Sobre o Canarinho</string>
+    <string name="about_version_format">Versão %1$s • Licença MIT • Código Aberto</string>
+    <string name="about_story_title">A História de um Inconformado: o que faz e o porquê</string>
+    <string name="about_story_body" formatted="false">O Canarinho nasceu da inconformidade diante de uma dor real: ter que pagar mensalmente por ferramentas que rastreiam o usuário o tempo todo, escutam sua voz continuamente, usam suas falas para enriquecer bases de dados externas e ainda cortam o acesso assim que a assinatura deixa de ser renovada.\n\nA Inteligência Artificial não é a vilã — o que define o impacto dela é como ela é usada. O próprio Canarinho utiliza IA moderna e aberta (Whisper INT8 via Sherpa-ONNX e Qwen 2.5 opcional via MediaPipe), mas rodando 100% localmente no seu aparelho, a serviço exclusivamente do usuário e sem comprometer aplicativos bancários, carteiras financeiras/cripto ou sistemas corporativos de trabalho.</string>
+    <string name="about_pbd_title">Nossa Cultura e Vanguarda: Privacy by Design</string>
+    <string name="about_pbd_quote">Acreditamos que nenhuma aplicação de alto desempenho deveria estar acima da segurança. Essa é nossa cultura e nossa vanguarda.</string>
+    <string name="about_pbd_body" formatted="false">Privacy by Design (\"privacidade desde a concepção\"), conceito criado nos anos 1990 por Ann Cavoukian e base da LGPD (Brasil) e do GDPR (Europa), guia cada linha do Canarinho nos seus 7 princípios:\n\n1. Proativo e não reativo: removemos Acessibilidade, backup em nuvem e armazenamento amplo antes de gerar risco a apps bancários, financeiros ou corporativos.\n2. Privacidade como padrão (Privacy by Default): funciona 100% offline sem exigir ajustes.\n3. Privacidade incorporada ao design: a inferência local faz parte do núcleo do app.\n4. Funcionalidade total (soma positiva): alta precisão em voz sem abrir mão da segurança.\n5. Segurança de ponta a ponta: áudio processado apenas em RAM e descartado logo em seguida, com tráfego estritamente HTTPS.\n6. Visibilidade e transparência: código aberto, auditável e verificado via CodeQL no GitHub.\n7. Respeito pela privacidade do usuário: você controla idioma, microfone, pílula e modelos.</string>
+    <string name="about_oss_title">Por que sempre será Gratuito e Código Aberto</string>
+    <string name="about_oss_body">Inspirado pela filosofia do software aberto, do Linux e da Licença MIT, o Canarinho sempre será gratuito e aberto por 4 motivos essenciais:\n\n1. Privacidade exige código auditável: qualquer pessoa pode ler, verificar e compilar o app sem depender de promessas fechadas.\n2. Nasceu de uma dor real: rejeitamos o modelo de cobrar mensalidades recorrentes por apps que escutam sua voz, rastreiam seu uso, enriquecem bases de dados externas e encerram seu acesso caso a assinatura não seja renovada.\n3. IA a favor das pessoas: a Inteligência Artificial não é vilã — quando aberta e executada localmente, ela amplifica sua produtividade sem explorar seus dados.\n4. Cultura aberta e colaborativa: livre para usar, estudar, melhorar e compartilhar com toda a comunidade.</string>
+    <string name="about_contribute_title">Quer Contribuir ou Falar Conosco?</string>
+    <string name="about_contribute_body">Desenvolvedores, designers, tradutores e usuários são muito bem-vindos! Entre em contato, sugira ideias ou envie melhorias pelos nossos canais oficiais no GitHub:</string>
+    <string name="btn_about_github">Abrir Repositório no GitHub</string>
+    <string name="btn_about_contribute_issues">Contato / Sugestões (GitHub Issues)</string>
+    <string name="btn_about_pulls">Contribuir com Código (Pull Requests)</string>
+
+    <!-- Floating Pill / Chip / Tile / IME -->
+    <string name="pill_toast_overlay_required">Permissão de sobreposição necessária.</string>
+    <string name="pill_toast_ready">Canarinho pronto (%1$s • %2$s)</string>
+    <string name="pill_toast_missing_model">Abra o app Canarinho para baixar o modelo %1$s</string>
+    <string name="pill_toast_load_error">Erro ao carregar modelo: %1$s</string>
+    <string name="pill_toast_hidden">Botão ocultado • reative no app ou em Configurações Rápidas</string>
+    <string name="pill_toast_mic_required">Permita o microfone no app Canarinho.</string>
+    <string name="pill_toast_model_not_loaded">Modelo não carregado. Abra o app Canarinho.</string>
+    <string name="pill_toast_transcribe_error">Erro ao transcrever: %1$s</string>
+    <string name="pill_toast_no_speech">Nenhuma fala detectada.</string>
+    <string name="chip_title_default">✓ Copiado para a área de transferência</string>
+    <string name="chip_title_copied">✓ Copiado%1$s</string>
+    <string name="chip_toast_copied_again">Copiado novamente!</string>
+    <string name="chip_toast_copied_preview">Copiado: %1$s</string>
+
+    <string name="tile_toast_overlay_needed">Conceda permissão de sobreposição para usar a pílula flutuante.</string>
+    <string name="tile_toast_mic_needed">Conceda permissão de microfone no app Canarinho.</string>
+
+    <string name="ime_hint_tap_to_dictate">Toque para ditar</string>
+    <string name="ime_hint_cancelled">Cancelado • toque para ditar</string>
+    <string name="ime_toast_auto_return_on">Retorno automático ao teclado ativado</string>
+    <string name="ime_toast_auto_return_off">Retorno automático desativado</string>
+    <string name="ime_status_loading">Carregando modelo...</string>
+    <string name="ime_status_ready">Pronto • %1$s (%2$s)</string>
+    <string name="ime_status_missing_model">Modelo %1$s não instalado</string>
+    <string name="ime_hint_open_to_download">Abra o app Canarinho para baixar o modelo</string>
+    <string name="ime_status_load_error">Erro ao carregar modelo</string>
+    <string name="ime_hint_allow_mic">Permita o microfone no app Canarinho</string>
+    <string name="ime_toast_download_in_app">Modelo não carregado. Baixe-o no app Canarinho.</string>
+    <string name="ime_hint_listening">Ouvindo... toque para inserir</string>
+    <string name="ime_hint_transcribing">Transcrevendo offline... %1$d%%</string>
+    <string name="ime_hint_inserted_copied">Inserido e copiado ✓</string>
+    <string name="ime_hint_copied_only">Copiado para a área de transferência</string>
+    <string name="ime_hint_no_speech">Nenhuma fala detectada • toque para ditar</string>
+    <string name="ime_hint_error">Erro na transcrição</string>
+    <string name="ime_btn_keyboard">⌨ Teclado</string>
+    <string name="ime_btn_space">Espaço</string>
+    <string name="ime_btn_send">↵ Enviar</string>
 </resources>
