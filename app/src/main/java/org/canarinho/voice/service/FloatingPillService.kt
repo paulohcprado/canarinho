@@ -40,6 +40,7 @@ import org.canarinho.voice.ai.CanarinhoEngineManager
 import org.canarinho.voice.audio.PcmAudioRecorder
 import org.canarinho.voice.ui.EqualizerView
 import org.canarinho.voice.ui.ProcessingProgressView
+import org.canarinho.voice.util.AppLocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,10 +66,15 @@ class FloatingPillService : Service() {
     private var eqFeedJob: Job? = null
     private var longPressJob: Job? = null
 
+    private fun loc(): Context = AppLocaleManager.localizedContext(this)
+
     private val prefsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                CanarinhoEngineManager.ACTION_UPDATE_UI -> applySavedAppearance()
+                CanarinhoEngineManager.ACTION_UPDATE_UI -> {
+                    applySavedAppearance()
+                    startForegroundSafely()
+                }
                 CanarinhoEngineManager.ACTION_RELOAD_ENGINE -> loadModel(showToast = true)
             }
         }
@@ -84,11 +90,7 @@ class FloatingPillService : Service() {
             addAction(CanarinhoEngineManager.ACTION_UPDATE_UI)
             addAction(CanarinhoEngineManager.ACTION_RELOAD_ENGINE)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(prefsReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(prefsReceiver, filter)
-        }
+        ContextCompat.registerReceiver(this, prefsReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -102,7 +104,7 @@ class FloatingPillService : Service() {
         }
 
         if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Permissão de sobreposição necessária.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, loc().getString(R.string.pill_toast_overlay_required), Toast.LENGTH_SHORT).show()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -123,19 +125,18 @@ class FloatingPillService : Service() {
 
     private fun startForegroundSafely() {
         try {
+            val localized = loc()
             val channelId = NOTIFICATION_CHANNEL_ID
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = getSystemService(NotificationManager::class.java)
-                if (nm.getNotificationChannel(channelId) == null) {
-                    val channel = NotificationChannel(
-                        channelId,
-                        getString(R.string.pill_notification_channel),
-                        NotificationManager.IMPORTANCE_LOW
-                    ).apply {
-                        setShowBadge(false)
-                    }
-                    nm.createNotificationChannel(channel)
+                val channel = NotificationChannel(
+                    channelId,
+                    localized.getString(R.string.pill_notification_channel),
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    setShowBadge(false)
                 }
+                nm.createNotificationChannel(channel)
             }
 
             val stopIntent = Intent(this, FloatingPillService::class.java).apply {
@@ -150,8 +151,8 @@ class FloatingPillService : Service() {
 
             val notification: Notification = NotificationCompat.Builder(this, channelId)
                 .setSmallIcon(R.drawable.ic_tile_canarinho)
-                .setContentTitle(getString(R.string.pill_notification_title))
-                .setContentText(getString(R.string.pill_notification_text))
+                .setContentTitle(localized.getString(R.string.pill_notification_title))
+                .setContentText(localized.getString(R.string.pill_notification_text))
                 .setOngoing(true)
                 .setSilent(true)
                 .setContentIntent(stopPendingIntent)
@@ -177,7 +178,11 @@ class FloatingPillService : Service() {
                     if (showToast) {
                         Toast.makeText(
                             this@FloatingPillService,
-                            "Canarinho pronto (${res.modelType.uppercase()} • ${res.languageCode.uppercase()})",
+                            loc().getString(
+                                R.string.pill_toast_ready,
+                                res.modelType.uppercase(),
+                                res.languageCode.uppercase()
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -185,14 +190,14 @@ class FloatingPillService : Service() {
                 is CanarinhoEngineManager.LoadResult.MissingModel -> {
                     Toast.makeText(
                         this@FloatingPillService,
-                        "Abra o app Canarinho para baixar o modelo ${res.modelType.uppercase()}",
+                        loc().getString(R.string.pill_toast_missing_model, res.modelType.uppercase()),
                         Toast.LENGTH_LONG
                     ).show()
                 }
                 is CanarinhoEngineManager.LoadResult.Error -> {
                     Toast.makeText(
                         this@FloatingPillService,
-                        "Erro ao carregar modelo: ${res.message}",
+                        loc().getString(R.string.pill_toast_load_error, res.message),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -228,7 +233,7 @@ class FloatingPillService : Service() {
             return
         }
         try {
-            val view = LayoutInflater.from(this).inflate(R.layout.overlay_mic_pill, null)
+            val view = LayoutInflater.from(loc()).inflate(R.layout.overlay_mic_pill, null)
             val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
             val sizeDp = prefs.getInt("pill_size_dp", 56)
             val alphaPct = prefs.getInt("pill_alpha_pct", 90)
@@ -274,9 +279,9 @@ class FloatingPillService : Service() {
             windowManager.addView(view, params)
             overlayView = view
             overlayParams = params
-            Log.i(TAG, "Pílula flutuante exibida com sucesso")
+            Log.i(TAG, "Floating pill shown successfully")
         } catch (e: Exception) {
-            Log.e(TAG, "Falha ao exibir pílula flutuante", e)
+            Log.e(TAG, "Failed to show floating pill", e)
             stopSelf()
         }
     }
@@ -290,7 +295,7 @@ class FloatingPillService : Service() {
             .apply()
         Toast.makeText(
             this,
-            "Botão ocultado • reative no app ou em Configurações Rápidas",
+            loc().getString(R.string.pill_toast_hidden),
             Toast.LENGTH_SHORT
         ).show()
         stopSelf()
@@ -307,12 +312,12 @@ class FloatingPillService : Service() {
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
-            Toast.makeText(this, "Permita o microfone no app Canarinho.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, loc().getString(R.string.pill_toast_mic_required), Toast.LENGTH_SHORT).show()
             return
         }
 
         if (!CanarinhoEngineManager.isReady()) {
-            Toast.makeText(this, "Modelo não carregado. Abra o app Canarinho.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, loc().getString(R.string.pill_toast_model_not_loaded), Toast.LENGTH_SHORT).show()
             loadModel(showToast = false)
             return
         }
@@ -364,7 +369,7 @@ class FloatingPillService : Service() {
                 } catch (e: Exception) {
                     Toast.makeText(
                         this@FloatingPillService,
-                        "Erro ao transcrever: ${e.message}",
+                        loc().getString(R.string.pill_toast_transcribe_error, e.message ?: ""),
                         Toast.LENGTH_SHORT
                     ).show()
                 } finally {
@@ -379,7 +384,7 @@ class FloatingPillService : Service() {
 
     private fun handleTranscribedText(text: String, modelUsed: String) {
         if (text.isBlank()) {
-            Toast.makeText(this, "Nenhuma fala detectada.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, loc().getString(R.string.pill_toast_no_speech), Toast.LENGTH_SHORT).show()
             return
         }
         copyOnlyToClipboard(text)
@@ -408,7 +413,7 @@ class FloatingPillService : Service() {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        val chooser = Intent.createChooser(sendIntent, "Enviar transcrição").apply {
+        val chooser = Intent.createChooser(sendIntent, loc().getString(R.string.chooser_send_transcript)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(chooser)
@@ -416,10 +421,12 @@ class FloatingPillService : Service() {
 
     private fun showResultChip(text: String, modelUsed: String) {
         hideResultChip()
+        val localized = loc()
         try {
-            val chip = LayoutInflater.from(this).inflate(R.layout.overlay_transcript_chip, null)
+            val chip = LayoutInflater.from(localized).inflate(R.layout.overlay_transcript_chip, null)
             val badge = if (modelUsed.isNotBlank()) " • ${modelUsed.uppercase()}" else ""
-            chip.findViewById<TextView>(R.id.txt_chip_title).text = "✓ Copiado$badge"
+            chip.findViewById<TextView>(R.id.txt_chip_title).text =
+                localized.getString(R.string.chip_title_copied, badge)
             chip.findViewById<TextView>(R.id.txt_chip_preview).text = text
 
             chip.findViewById<View>(R.id.btn_chip_close).setOnClickListener {
@@ -428,7 +435,7 @@ class FloatingPillService : Service() {
             chip.findViewById<View>(R.id.btn_chip_copy).setOnClickListener {
                 copyOnlyToClipboard(text)
                 vibrate(18)
-                Toast.makeText(this, "Copiado novamente!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, localized.getString(R.string.chip_toast_copied_again), Toast.LENGTH_SHORT).show()
                 hideResultChip()
             }
             chip.findViewById<View>(R.id.btn_chip_send).setOnClickListener {
@@ -467,9 +474,9 @@ class FloatingPillService : Service() {
                 hideResultChip()
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Falha ao exibir chip de transcrição", e)
+            Log.e(TAG, "Failed to display transcript chip", e)
             val preview = if (text.length > 48) text.take(48) + "…" else text
-            Toast.makeText(this, "Copiado: $preview", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, localized.getString(R.string.chip_toast_copied_preview, preview), Toast.LENGTH_SHORT).show()
         }
     }
 

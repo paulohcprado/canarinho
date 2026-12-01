@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/pill_root"
     android:layout_width="56dp"
     android:layout_height="56dp"
@@ -15,13 +16,13 @@
         android:layout_height="match_parent"
         android:background="@android:color/transparent"
         android:clickable="false"
-        android:contentDescription="Ditar texto"
+        android:contentDescription="@string/cd_dictate_text"
         android:focusable="false"
         android:focusableInTouchMode="false"
         android:padding="13dp"
         android:scaleType="fitCenter"
         android:src="@android:drawable/ic_btn_speak_now"
-        android:tint="#FFFFFF" />
+        app:tint="#FFFFFF" />
 
     <org.canarinho.voice.ui.EqualizerView
         android:id="@+id/equalizer_view"

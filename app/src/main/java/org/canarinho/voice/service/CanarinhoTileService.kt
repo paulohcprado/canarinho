@@ -13,8 +13,13 @@ import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import org.canarinho.voice.MainActivity
+import org.canarinho.voice.R
+import org.canarinho.voice.ai.CanarinhoEngineManager
+import org.canarinho.voice.util.AppLocaleManager
 
 class CanarinhoTileService : TileService() {
+
+    private fun loc() = AppLocaleManager.localizedContext(this)
 
     override fun onStartListening() {
         super.onStartListening()
@@ -29,7 +34,7 @@ class CanarinhoTileService : TileService() {
     override fun onClick() {
         super.onClick()
         if (FloatingPillService.isRunning) {
-            getSharedPreferences(org.canarinho.voice.ai.CanarinhoEngineManager.PREFS_NAME, MODE_PRIVATE)
+            getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, MODE_PRIVATE)
                 .edit()
                 .putBoolean("pill_enabled", false)
                 .apply()
@@ -41,7 +46,7 @@ class CanarinhoTileService : TileService() {
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(
                 this,
-                "Conceda permissão de sobreposição para usar a pílula flutuante.",
+                loc().getString(R.string.tile_toast_overlay_needed),
                 Toast.LENGTH_LONG
             ).show()
             val intent = Intent(
@@ -58,7 +63,7 @@ class CanarinhoTileService : TileService() {
         if (!hasMic) {
             Toast.makeText(
                 this,
-                "Conceda permissão de microfone no app Canarinho.",
+                loc().getString(R.string.tile_toast_mic_needed),
                 Toast.LENGTH_LONG
             ).show()
             val intent = Intent(this, MainActivity::class.java)
@@ -79,9 +84,11 @@ class CanarinhoTileService : TileService() {
 
     private fun updateTile(active: Boolean) {
         val tile = qsTile ?: return
+        val localized = loc()
+        tile.label = localized.getString(R.string.tile_label)
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (active) "Ativa" else "Desativada"
+            tile.subtitle = localized.getString(if (active) R.string.tile_active else R.string.tile_inactive)
         }
         tile.updateTile()
     }

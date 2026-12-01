@@ -250,6 +250,7 @@ object CanarinhoEngineManager {
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val aiRefinerEnabled = prefs.getBoolean(KEY_AI_REFINER_ENABLED, true)
         val customContext = prefs.getString(KEY_CUSTOM_CONTEXT, "") ?: ""
+        val langCode = prefs.getString("language_code", "pt") ?: "pt"
 
         val picked = pickEngineForAudio(appContext, samples)
             ?: return TranscriptionResult("", "", samples.size / 16000f)
@@ -274,7 +275,8 @@ object CanarinhoEngineManager {
                         rawTranscript = rawText,
                         targetPackageName = targetPackageName,
                         customContext = customContext,
-                        useLlm = willRunLlm
+                        useLlm = willRunLlm,
+                        languageCode = langCode
                     ) { refinerFrac ->
                         val pct = whisperMaxPct + 2 + ((99 - (whisperMaxPct + 2)) * refinerFrac).toInt()
                         onProgress?.invoke(pct.coerceIn(whisperMaxPct + 2, 99))

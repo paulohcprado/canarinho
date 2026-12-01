@@ -36,13 +36,14 @@
                     <ImageView
                         android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:contentDescription="Logo Canarinho"
+                        android:contentDescription="@string/cd_app_logo"
                         android:src="@drawable/ic_canarinho_logo" />
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
+                        android:layout_marginEnd="8dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -50,8 +51,8 @@
                             android:id="@+id/txt_app_title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Canarinho v0.11-alpha"
-                            android:textSize="22sp"
+                            android:text="@string/app_name"
+                            android:textSize="20sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -59,9 +60,21 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:alpha="0.75"
-                            android:text="Detectando processador..."
-                            android:textSize="12sp" />
+                            android:text="@string/hw_detecting"
+                            android:textSize="11.5sp" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btn_change_language"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/cd_change_language"
+                        android:minWidth="0dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="🌐 PT"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <!-- Manifesto curto Privacy by Design -->
@@ -79,7 +92,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="🔒 Privacy by Design • 100% Offline"
+                            android:text="@string/home_privacy_title"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -88,7 +101,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="Nenhuma aplicação de alto desempenho deveria estar acima da sua segurança. Todo o processamento de voz e contexto ocorre localmente no seu aparelho — compatível com aplicativos bancários, carteiras digitais/cripto, ferramentas corporativas de trabalho e qualquer app pessoal."
+                            android:text="@string/home_privacy_body"
                             android:textSize="12.5sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -109,7 +122,7 @@
                             android:id="@+id/switch_floating_pill"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Botão Flutuante (Sob Demanda)"
+                            android:text="@string/switch_floating_pill"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -118,7 +131,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:checked="true"
-                            android:text="Iniciar após reiniciar o celular (atraso de 1 min)"
+                            android:text="@string/switch_auto_start_boot"
                             android:textSize="13sp" />
 
                         <TextView
@@ -127,7 +140,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.82"
-                            android:text="Copia automaticamente para a área de transferência e mostra o atalho 'Enviar'. Segure a pílula por 1s ou use 'Pílula Canarinho' nas Configurações Rápidas para ocultar."
+                            android:text="@string/pill_status_hidden"
                             android:textSize="12sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -149,7 +162,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="6dp"
-                            android:text="Última Transcrição"
+                            android:text="@string/last_transcript_header"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -159,7 +172,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="10dp"
                             android:alpha="0.88"
-                            android:text="Toque no botão flutuante para gravar. O texto transcrito ficará disponível aqui e na sua área de transferência."
+                            android:text="@string/last_transcript_empty"
                             android:textIsSelectable="true"
                             android:textSize="14sp" />
 
@@ -175,14 +188,14 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginEnd="8dp"
                                 android:layout_weight="1"
-                                android:text="Copiar" />
+                                android:text="@string/btn_copy" />
 
                             <Button
                                 android:id="@+id/btn_send_last"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Enviar" />
+                                android:text="@string/btn_send" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -203,7 +216,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="4dp"
-                            android:text="Status do Sistema"
+                            android:text="@string/system_status_title"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -213,7 +226,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="10dp"
                             android:alpha="0.82"
-                            android:text="Verificando permissões e modelos..."
+                            android:text="@string/system_status_checking"
                             android:textSize="12.5sp" />
 
                         <Button
@@ -221,7 +234,7 @@
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Configurar Permissões, Modelos e IA" />
+                            android:text="@string/btn_go_models" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -247,15 +260,54 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="14dp"
-                    android:text="Modelos e Configurações"
+                    android:text="@string/models_screen_title"
                     android:textSize="21sp"
                     android:textStyle="bold" />
+
+                <!-- Banner de fila aguardando Wi-Fi (aparece somente quando há download agendado) -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/card_wifi_queue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/wifi_queue_banner_title"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txt_wifi_queue_body"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="8dp"
+                            android:alpha="0.86"
+                            android:textSize="12.5sp" />
+
+                        <Button
+                            android:id="@+id/btn_cancel_wifi_queue"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/wifi_queue_btn_cancel" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:text="1. Permissões (Sem Acessibilidade)"
+                    android:text="@string/section_permissions"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -264,20 +316,20 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="6dp"
-                    android:text="Permitir Microfone" />
+                    android:text="@string/btn_perm_mic_request" />
 
                 <Button
                     android:id="@+id/btn_perm_overlay"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="18dp"
-                    android:text="Permitir Sobreposição (Botão Flutuante)" />
+                    android:text="@string/btn_perm_overlay_request" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="6dp"
-                    android:text="2. Modelo de Voz (Offline)"
+                    android:text="@string/section_voice_model"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -291,19 +343,19 @@
                         android:id="@+id/rb_small"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Whisper Small INT8 (Mais rápido, menor precisão em PT • ~240 MB)" />
+                        android:text="@string/rb_whisper_small" />
 
                     <RadioButton
                         android:id="@+id/rb_turbo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Whisper Turbo INT8 (Recomendado p/ Português • ~800 MB)" />
+                        android:text="@string/rb_whisper_turbo" />
 
                     <RadioButton
                         android:id="@+id/rb_auto"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Automático / Híbrido (Small só p/ comandos ≤ 3.5s • Turbo p/ o resto)" />
+                        android:text="@string/rb_whisper_auto" />
                 </RadioGroup>
 
                 <Button
@@ -311,7 +363,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Baixar Modelo Selecionado" />
+                    android:text="@string/btn_download_selected" />
 
                 <ProgressBar
                     android:id="@+id/progress_download"
@@ -328,14 +380,14 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="18dp"
-                    android:text="Verificando modelos..."
+                    android:text="@string/status_checking_models"
                     android:textSize="13sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="6dp"
-                    android:text="3. Corretor Contextual Offline (IA Local)"
+                    android:text="@string/section_ai_refiner"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -355,7 +407,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:checked="true"
-                            android:text="Validar contexto e corrigir erros com IA"
+                            android:text="@string/switch_ai_refiner_label"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -370,13 +422,13 @@
                                 android:id="@+id/rb_refiner_05b"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Qwen 2.5 0.5B INT8 (Rápido • ~521 MB)" />
+                                android:text="@string/rb_refiner_05b" />
 
                             <RadioButton
                                 android:id="@+id/rb_refiner_15b"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Qwen 2.5 1.5B INT8 (Melhor contexto em PT • ~1.5 GB)" />
+                                android:text="@string/rb_refiner_15b" />
                         </RadioGroup>
 
                         <Button
@@ -384,7 +436,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:text="Baixar Corretor IA Offline" />
+                            android:text="@string/btn_download_refiner_default" />
 
                         <ProgressBar
                             android:id="@+id/progress_refiner_download"
@@ -400,7 +452,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Verificando corretor contextual..."
+                            android:text="@string/status_checking_refiner"
                             android:textSize="12sp" />
 
                         <EditText
@@ -408,7 +460,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
-                            android:hint="Contexto / termos pessoais (ex.: termos técnicos, nomes próprios, siglas do trabalho, projetos)"
+                            android:hint="@string/hint_custom_context"
+                            android:importantForAutofill="no"
                             android:inputType="textMultiLine|textCapSentences"
                             android:minLines="2"
                             android:textSize="13sp" />
@@ -419,7 +472,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="6dp"
-                    android:text="4. Idioma do Ditado"
+                    android:text="@string/section_dictation_language"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -427,13 +480,21 @@
                     android:id="@+id/spinner_language"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:layout_marginBottom="18dp" />
+                    android:layout_marginBottom="8dp" />
+
+                <Button
+                    android:id="@+id/btn_change_language_models"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="18dp"
+                    android:text="@string/lang_change_button_full" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="10dp"
-                    android:text="5. Aparência do Botão Flutuante"
+                    android:text="@string/section_pill_appearance"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -441,7 +502,6 @@
                     android:id="@+id/txt_size_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tamanho do botão: 56 dp"
                     android:textSize="14sp" />
 
                 <SeekBar
@@ -457,7 +517,6 @@
                     android:id="@+id/txt_alpha_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Opacidade: 90%"
                     android:textSize="14sp" />
 
                 <SeekBar
@@ -491,7 +550,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="14dp"
-                    android:text="Dúvidas Frequentes e Suporte"
+                    android:text="@string/help_screen_title"
                     android:textSize="21sp"
                     android:textStyle="bold" />
 
@@ -509,7 +568,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Por que o Canarinho não bloqueia bancos, carteiras cripto ou apps corporativos?"
+                            android:text="@string/faq_q1"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -518,7 +577,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="Porque removemos completamente a permissão de Acessibilidade (BIND_ACCESSIBILITY_SERVICE) e o acesso amplo a arquivos. O Canarinho segue Privacy by Design: ele não lê sua tela, não intercepta senhas nem interfere em aplicativos bancários, movimentação financeira, carteiras de criptomoedas, ferramentas corporativas de e-mail/colaboração ou qualquer app pessoal."
+                            android:text="@string/faq_a1"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -537,7 +596,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Como oculto e reativo o botão flutuante rapidamente?"
+                            android:text="@string/faq_q2"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -546,7 +605,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="• Para ocultar: segure o botão flutuante parado por ~1 segundo, toque na notificação ou desligue no bloco 'Pílula Canarinho' nas Configurações Rápidas.\n• Para reativar: toque no bloco 'Pílula Canarinho' nas Configurações Rápidas ou na aba Início do app.\n• Após reiniciar o celular, o Canarinho reaparece automaticamente após 1 minuto (se a chave estiver ligada)."
+                            android:text="@string/faq_a2"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -565,7 +624,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Falas longas (acima de 1 minuto) funcionam sem cortar?"
+                            android:text="@string/faq_q3"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -574,7 +633,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="Sim! O áudio é dividido automaticamente em blocos de até 26 segundos nas pausas naturais da sua fala e reunido sem repetir palavras, mostrando o progresso de 0% a 100% no anel dourado."
+                            android:text="@string/faq_a3"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -593,7 +652,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Qual modelo escolher (Turbo, Small ou Corretor IA)?"
+                            android:text="@string/faq_q4"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -602,7 +661,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="• Whisper Turbo INT8: recomendado para português (máxima fidelidade e pontuação).\n• Whisper Small INT8: mais leve e rápido, bom para comandos curtos ou aparelhos com menos RAM.\n• Corretor Contextual (Qwen 2.5): opcional e determinístico com trava de fidelidade — corrige concordância, acentos e termos do seu Contexto Pessoal sem alterar o sentido."
+                            android:text="@string/faq_a4"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -621,7 +680,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Meus áudios ou textos vão para algum servidor?"
+                            android:text="@string/faq_q5"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -630,7 +689,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="Nunca. A conexão com a internet é usada exclusivamente quando você toca em baixar modelos públicos de IA (Hugging Face). Todo áudio é processado em memória local e descartado logo após a transcrição."
+                            android:text="@string/faq_a5"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -650,7 +709,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Suporte, Bugs e Sugestões (GitHub)"
+                            android:text="@string/support_card_title"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -660,7 +719,7 @@
                             android:layout_marginTop="4dp"
                             android:layout_marginBottom="10dp"
                             android:alpha="0.82"
-                            android:text="Encontrou um problema, tem uma dúvida técnica ou quer sugerir uma melhoria? Todo o suporte é aberto e transparente pelo GitHub Issues."
+                            android:text="@string/support_card_body"
                             android:textSize="13sp" />
 
                         <Button
@@ -668,7 +727,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="6dp"
-                            android:text="Abrir Suporte / GitHub Issues" />
+                            android:text="@string/btn_support_issues" />
 
                         <Button
                             android:id="@+id/btn_support_new_bug"
@@ -676,14 +735,14 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="6dp"
-                            android:text="Relatar um Bug Agora" />
+                            android:text="@string/btn_support_new_bug" />
 
                         <Button
                             android:id="@+id/btn_support_wiki"
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Ler Documentação Completa (Wiki)" />
+                            android:text="@string/btn_support_wiki" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -715,7 +774,7 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:contentDescription="Logo Canarinho"
+                        android:contentDescription="@string/cd_app_logo"
                         android:src="@drawable/ic_canarinho_logo" />
 
                     <LinearLayout
@@ -728,7 +787,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Sobre o Canarinho"
+                            android:text="@string/about_screen_title"
                             android:textSize="21sp"
                             android:textStyle="bold" />
 
@@ -737,7 +796,6 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:alpha="0.75"
-                            android:text="Versão 0.11-alpha • Licença MIT • Código Aberto"
                             android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
@@ -757,7 +815,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="A História de um Inconformado: o que faz e o porquê"
+                            android:text="@string/about_story_title"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -766,7 +824,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.86"
-                            android:text="O Canarinho nasceu da inconformidade diante de uma dor real: ter que pagar mensalmente por ferramentas que rastreiam o usuário o tempo todo, escutam sua voz continuamente, usam suas falas para enriquecer bases de dados externas e ainda cortam o acesso assim que a assinatura deixa de ser renovada.\n\nA Inteligência Artificial não é a vilã — o que define o impacto dela é como ela é usada. O próprio Canarinho utiliza IA moderna e aberta (Whisper INT8 via Sherpa-ONNX e Qwen 2.5 opcional via MediaPipe), mas rodando 100% localmente no seu aparelho, a serviço exclusivamente do usuário e sem comprometer aplicativos bancários, carteiras financeiras/cripto ou sistemas corporativos de trabalho."
+                            android:text="@string/about_story_body"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -786,7 +844,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Nossa Cultura e Vanguarda: Privacy by Design"
+                            android:text="@string/about_pbd_title"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -795,7 +853,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.90"
-                            android:text="Acreditamos que nenhuma aplicação de alto desempenho deveria estar acima da segurança. Essa é nossa cultura e nossa vanguarda."
+                            android:text="@string/about_pbd_quote"
                             android:textSize="13.5sp"
                             android:textStyle="bold" />
 
@@ -804,7 +862,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.85"
-                            android:text="Privacy by Design (&quot;privacidade desde a concepção&quot;), conceito criado nos anos 1990 por Ann Cavoukian e base da LGPD (Brasil) e do GDPR (Europa), guia cada linha do Canarinho nos seus 7 princípios:\n\n1. Proativo e não reativo: removemos Acessibilidade e armazenamento amplo antes de gerar risco a apps bancários, financeiros ou corporativos.\n2. Privacidade como padrão (Privacy by Default): funciona 100% offline sem exigir ajustes.\n3. Privacidade incorporada ao design: a inferência local faz parte do núcleo do app.\n4. Funcionalidade total (soma positiva): alta precisão em voz sem abrir mão da segurança.\n5. Segurança de ponta a ponta: áudio processado apenas em RAM e descartado logo em seguida.\n6. Visibilidade e transparência: código aberto e auditável no GitHub.\n7. Respeito pela privacidade do usuário: você controla microfone, pílula e modelos."
+                            android:text="@string/about_pbd_body"
                             android:textSize="12.5sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -824,7 +882,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Por que sempre será Gratuito e Código Aberto"
+                            android:text="@string/about_oss_title"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -833,7 +891,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.86"
-                            android:text="Inspirado pela filosofia do software aberto, do Linux e da Licença MIT, o Canarinho sempre será gratuito e aberto por 4 motivos essenciais:\n\n1. Privacidade exige código auditável: qualquer pessoa pode ler, verificar e compilar o app sem depender de promessas fechadas.\n2. Nasceu de uma dor real: rejeitamos o modelo de cobrar mensalidades recorrentes por apps que escutam sua voz, rastreiam seu uso, enriquecem bases de dados externas e encerram seu acesso caso a assinatura não seja renovada.\n3. IA a favor das pessoas: a Inteligência Artificial não é vilã — quando aberta e executada localmente, ela amplifica sua produtividade sem explorar seus dados.\n4. Cultura aberta e colaborativa: livre para usar, estudar, melhorar e compartilhar com toda a comunidade."
+                            android:text="@string/about_oss_body"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -853,7 +911,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Quer Contribuir ou Falar Conosco?"
+                            android:text="@string/about_contribute_title"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -863,7 +921,7 @@
                             android:layout_marginTop="4dp"
                             android:layout_marginBottom="10dp"
                             android:alpha="0.84"
-                            android:text="Desenvolvedores, designers, tradutores e usuários são muito bem-vindos! Entre em contato, sugira ideias ou envie melhorias pelos nossos canais oficiais no GitHub:"
+                            android:text="@string/about_contribute_body"
                             android:textSize="13sp" />
 
                         <Button
@@ -871,7 +929,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="6dp"
-                            android:text="Abrir Repositório no GitHub" />
+                            android:text="@string/btn_about_github" />
 
                         <Button
                             android:id="@+id/btn_about_contribute_issues"
@@ -879,14 +937,14 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="6dp"
-                            android:text="Contato / Sugestões (GitHub Issues)" />
+                            android:text="@string/btn_about_contribute_issues" />
 
                         <Button
                             android:id="@+id/btn_about_pulls"
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Contribuir com Código (Pull Requests)" />
+                            android:text="@string/btn_about_pulls" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 

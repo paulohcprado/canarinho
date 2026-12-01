@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -29,6 +30,7 @@ import org.canarinho.voice.ai.CanarinhoEngineManager
 import org.canarinho.voice.audio.PcmAudioRecorder
 import org.canarinho.voice.ui.EqualizerView
 import org.canarinho.voice.ui.ProcessingProgressView
+import org.canarinho.voice.util.AppLocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +59,8 @@ class CanarinhoInputMethodService : InputMethodService() {
     private var progressBar: ProcessingProgressView? = null
     private var langChips: Map<String, TextView> = emptyMap()
 
+    private fun loc(): Context = AppLocaleManager.localizedContext(this)
+
     private val reloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -79,18 +83,14 @@ class CanarinhoInputMethodService : InputMethodService() {
             addAction(CanarinhoEngineManager.ACTION_RELOAD_ENGINE)
             addAction(CanarinhoEngineManager.ACTION_UPDATE_UI)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(reloadReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(reloadReceiver, filter)
-        }
+        ContextCompat.registerReceiver(this, reloadReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         ensureEngineLoaded(forceReload = false)
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onCreateInputView(): View {
-        val root = layoutInflater.inflate(R.layout.ime_canarinho, null)
+        val root = LayoutInflater.from(loc()).inflate(R.layout.ime_canarinho, null)
         val baseBottom = root.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
@@ -132,7 +132,7 @@ class CanarinhoInputMethodService : InputMethodService() {
                 if (isAutoReturnEnabled()) {
                     trySwitchToPreviousKeyboardOnly()
                 } else {
-                    txtHint?.text = "Cancelado • toque para ditar"
+                    txtHint?.text = loc().getString(R.string.ime_hint_cancelled)
                 }
             }
         }
@@ -145,7 +145,7 @@ class CanarinhoInputMethodService : InputMethodService() {
             vibrate(15)
             Toast.makeText(
                 this,
-                if (newVal) "Retorno automático ao teclado ativado" else "Retorno automático desativado",
+                loc().getString(if (newVal) R.string.ime_toast_auto_return_on else R.string.ime_toast_auto_return_off),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -256,27 +256,32 @@ class CanarinhoInputMethodService : InputMethodService() {
     }
 
     private fun ensureEngineLoaded(forceReload: Boolean) {
-        txtStatus?.text = "Carregando modelo..."
+        val localized = loc()
+        txtStatus?.text = localized.getString(R.string.ime_status_loading)
         serviceScope.launch {
             when (val result = CanarinhoEngineManager.getOrLoad(this@CanarinhoInputMethodService, forceReload)) {
                 is CanarinhoEngineManager.LoadResult.Ready -> {
-                    txtStatus?.text = "Pronto • ${result.modelType.uppercase()} (${result.languageCode.uppercase()})"
+                    txtStatus?.text = localized.getString(
+                        R.string.ime_status_ready,
+                        result.modelType.uppercase(),
+                        result.languageCode.uppercase()
+                    )
                     if (pendingAutoRecord && isInputViewShown && !isRecording && !isProcessing) {
                         pendingAutoRecord = false
                         hasAutoStartedForView = true
                         tryStartRecording(fromAutoStart = true)
                     } else if (!isRecording && !isProcessing) {
-                        txtHint?.text = "Toque para ditar"
+                        txtHint?.text = localized.getString(R.string.ime_hint_tap_to_dictate)
                     }
                 }
                 is CanarinhoEngineManager.LoadResult.MissingModel -> {
                     pendingAutoRecord = false
-                    txtStatus?.text = "Modelo ${result.modelType.uppercase()} não instalado"
-                    txtHint?.text = "Abra o app Canarinho para baixar o modelo"
+                    txtStatus?.text = localized.getString(R.string.ime_status_missing_model, result.modelType.uppercase())
+                    txtHint?.text = localized.getString(R.string.ime_hint_open_to_download)
                 }
                 is CanarinhoEngineManager.LoadResult.Error -> {
                     pendingAutoRecord = false
-                    txtStatus?.text = "Erro ao carregar modelo"
+                    txtStatus?.text = localized.getString(R.string.ime_status_load_error)
                     txtHint?.text = result.message
                 }
             }
@@ -294,22 +299,23 @@ class CanarinhoInputMethodService : InputMethodService() {
     }
 
     private fun tryStartRecording(fromAutoStart: Boolean) {
+        val localized = loc()
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
             if (!fromAutoStart) {
-                Toast.makeText(this, "Permita o microfone no app Canarinho.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, localized.getString(R.string.pill_toast_mic_required), Toast.LENGTH_SHORT).show()
                 val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 startActivity(intent)
             } else {
-                txtHint?.text = "Permita o microfone no app Canarinho"
+                txtHint?.text = localized.getString(R.string.ime_hint_allow_mic)
             }
             return
         }
 
         if (!CanarinhoEngineManager.isReady()) {
             if (!fromAutoStart) {
-                Toast.makeText(this, "Modelo não carregado. Baixe-o no app Canarinho.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, localized.getString(R.string.ime_toast_download_in_app), Toast.LENGTH_SHORT).show()
             }
             pendingAutoRecord = true
             ensureEngineLoaded(forceReload = false)
@@ -325,7 +331,7 @@ class CanarinhoInputMethodService : InputMethodService() {
         btnRecord?.setBackgroundResource(R.drawable.bg_ime_record_active)
         btnRecord?.setImageResource(R.drawable.ic_stop_square)
         btnCancel?.visibility = View.VISIBLE
-        txtHint?.text = "Ouvindo... toque para inserir"
+        txtHint?.text = loc().getString(R.string.ime_hint_listening)
 
         eqView?.let { eq ->
             eq.useDelicateSpectrumGradient()
@@ -344,6 +350,7 @@ class CanarinhoInputMethodService : InputMethodService() {
     }
 
     private fun stopRecordingAndCommit() {
+        val localized = loc()
         isRecording = false
         isProcessing = true
         eqFeedJob?.cancel()
@@ -353,7 +360,7 @@ class CanarinhoInputMethodService : InputMethodService() {
         btnRecord?.visibility = View.INVISIBLE
         progressBar?.visibility = View.VISIBLE
         progressBar?.startProgress()
-        txtHint?.text = "Transcrevendo offline... 0%"
+        txtHint?.text = localized.getString(R.string.ime_hint_transcribing, 0)
 
         val targetPkg = currentInputEditorInfo?.packageName ?: ""
 
@@ -367,7 +374,7 @@ class CanarinhoInputMethodService : InputMethodService() {
                 ) { pct ->
                     serviceScope.launch(Dispatchers.Main) {
                         progressBar?.setProgress(pct)
-                        txtHint?.text = "Transcrevendo offline... $pct%"
+                        txtHint?.text = localized.getString(R.string.ime_hint_transcribing, pct)
                     }
                 }
                 if (finalText.isNotBlank()) {
@@ -375,16 +382,18 @@ class CanarinhoInputMethodService : InputMethodService() {
                     val committed = commitTranscribedText(finalText)
                     copyToClipboard(finalText)
                     vibrate(25)
-                    txtHint?.text = if (committed) "Inserido e copiado ✓" else "Copiado para a área de transferência"
+                    txtHint?.text = localized.getString(
+                        if (committed) R.string.ime_hint_inserted_copied else R.string.ime_hint_copied_only
+                    )
                     if (committed && isAutoReturnEnabled()) {
                         delay(120)
                         trySwitchToPreviousKeyboardOnly()
                     }
                 } else {
-                    txtHint?.text = "Nenhuma fala detectada • toque para ditar"
+                    txtHint?.text = localized.getString(R.string.ime_hint_no_speech)
                 }
             } catch (e: Exception) {
-                txtHint?.text = "Erro na transcrição"
+                txtHint?.text = localized.getString(R.string.ime_hint_error)
             } finally {
                 isProcessing = false
                 progressBar?.stopProgress()

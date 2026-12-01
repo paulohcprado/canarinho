@@ -45,6 +45,7 @@ class TextRefinerEngine(
         targetPackageName: String = "",
         customContext: String = "",
         useLlm: Boolean = true,
+        languageCode: String = "pt",
         onProgress: ((Float) -> Unit)? = null
     ): String {
         if (rawTranscript.isBlank()) return ""
@@ -61,7 +62,7 @@ class TextRefinerEngine(
 
         for ((idx, seg) in segments.withIndex()) {
             onProgress?.invoke(idx.toFloat() / segments.size.coerceAtLeast(1))
-            val out = refineSegmentWithLlm(engine, seg, customContext)
+            val out = refineSegmentWithLlm(engine, seg, customContext, languageCode)
             refinedParts.add(out)
         }
         onProgress?.invoke(1f)
@@ -71,16 +72,63 @@ class TextRefinerEngine(
     private fun refineSegmentWithLlm(
         engine: LlmInference,
         segment: String,
-        customContext: String
+        customContext: String,
+        languageCode: String
     ): String {
-        val vocabLine = if (customContext.isNotBlank()) {
-            "\nTermos corretos do usuário (use se aparecerem parecidos pelo som): ${customContext.trim()}."
-        } else {
-            ""
-        }
+        val prompt = when (languageCode.lowercase()) {
+            "en" -> {
+                val vocabLine = if (customContext.isNotBlank()) {
+                    "\nUser vocabulary (prefer if phonetically similar): ${customContext.trim()}."
+                } else ""
+                """
+Fix ONLY spelling, grammar, punctuation, agreement, and phonetically misheard words in the dictated text.
+Keep the EXACT same ideas, language, and words from the speaker. Do not reply, summarize, invent, or add explanations.$vocabLine
 
-        // Plain clean few-shot prompt (no manual <|im_start|> tags — MediaPipe's .task bundle applies its own template)
-        val prompt = """
+Text: tomorrow i gonna push the new realize to git hub
+Corrected: Tomorrow I am going to push the new release to GitHub.
+
+Text: we goes to the store and buyed bread coffee
+Corrected: We went to the store and bought bread and coffee.
+
+Text: $segment
+Corrected:
+                """.trimIndent()
+            }
+            "es" -> {
+                val vocabLine = if (customContext.isNotBlank()) {
+                    "\nTérminos correctos del usuario (úsalos si suenan parecidos): ${customContext.trim()}."
+                } else ""
+                """
+Corrige SOLO ortografía, tildes, puntuación, concordancia y palabras confundidas por el sonido en el texto dictado.
+Mantén EXACTAMENTE las mismas ideas, idioma y palabras del hablante. No respondas, no resumas, no inventes ni añadas explicaciones.$vocabLine
+
+Texto: manana voy a subir la nueva realize a git hub
+Corregido: Mañana voy a subir la nueva release a GitHub.
+
+Texto: nosotros fue al mercado y compro pan cafe
+Corregido: Nosotros fuimos al mercado y compramos pan y café.
+
+Texto: $segment
+Corregido:
+                """.trimIndent()
+            }
+            "auto" -> {
+                val vocabLine = if (customContext.isNotBlank()) {
+                    "\nUser vocabulary (prefer if phonetically similar): ${customContext.trim()}."
+                } else ""
+                """
+Fix ONLY spelling, accents, punctuation, grammar agreement, and phonetically misheard words in the dictated text, preserving its original language.
+Keep the EXACT same ideas and words. Do not translate, reply, summarize, or add explanations.$vocabLine
+
+Text: $segment
+Corrected:
+                """.trimIndent()
+            }
+            else -> {
+                val vocabLine = if (customContext.isNotBlank()) {
+                    "\nTermos corretos do usuário (use se aparecerem parecidos pelo som): ${customContext.trim()}."
+                } else ""
+                """
 Corrija APENAS ortografia, acentuação, pontuação, concordância e palavras trocadas pelo som no texto ditado.
 Mantenha EXATAMENTE as mesmas ideias e palavras do autor. Não responda, não resuma, não invente e não acrescente explicações.$vocabLine
 
@@ -92,7 +140,9 @@ Corrigido: Amanhã eu vou subir a release nova no GitHub.
 
 Texto: $segment
 Corrigido:
-        """.trimIndent()
+                """.trimIndent()
+            }
+        }
 
         return try {
             val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
@@ -114,6 +164,8 @@ Corrigido:
                 .map { it.trim() }
                 .firstOrNull { it.isNotEmpty() }
                 ?.removePrefix("Corrigido:")
+                ?.removePrefix("Corregido:")
+                ?.removePrefix("Corrected:")
                 ?.removePrefix("Saída:")
                 ?.trim()
                 ?.removeSurrounding("\"")

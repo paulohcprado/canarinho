@@ -21,7 +21,7 @@ android {
         applicationId = "org.canarinho.voice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
+        versionCode = 8
         versionName = "0.11-alpha"
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -45,6 +45,12 @@ android {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
+        }
+    }
+
+    bundle {
+        language {
+            enableSplit = false
         }
     }
 
