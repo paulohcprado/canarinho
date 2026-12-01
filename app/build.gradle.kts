@@ -21,7 +21,7 @@ android {
         applicationId = "com.pcestari.flowlocal"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
+        versionCode = 5
         versionName = "0.11-alpha"
         ndk {
             abiFilters += listOf("arm64-v8a")
