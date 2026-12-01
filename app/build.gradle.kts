@@ -14,14 +14,14 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.pcestari.flowlocal"
+    namespace = "org.canarinho.voice"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pcestari.flowlocal"
+        applicationId = "org.canarinho.voice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
+        versionCode = 7
         versionName = "0.11-alpha"
         ndk {
             abiFilters += listOf("arm64-v8a")

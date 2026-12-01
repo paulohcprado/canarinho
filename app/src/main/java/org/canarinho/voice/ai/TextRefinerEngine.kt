@@ -1,4 +1,4 @@
-package com.pcestari.flowlocal.ai
+package org.canarinho.voice.ai
 
 import android.content.Context
 import android.util.Log

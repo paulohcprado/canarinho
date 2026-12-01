@@ -1,4 +1,4 @@
-package com.pcestari.flowlocal
+package org.canarinho.voice
 
 import android.Manifest
 import android.content.BroadcastReceiver
@@ -34,11 +34,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.switchmaterial.SwitchMaterial
-import com.pcestari.flowlocal.ai.CanarinhoEngineManager
-import com.pcestari.flowlocal.ai.TextRefinerEngine
-import com.pcestari.flowlocal.ai.WhisperEngine
-import com.pcestari.flowlocal.service.FloatingPillService
-import com.pcestari.flowlocal.util.HardwareProfiler
+import org.canarinho.voice.ai.CanarinhoEngineManager
+import org.canarinho.voice.ai.TextRefinerEngine
+import org.canarinho.voice.ai.WhisperEngine
+import org.canarinho.voice.service.FloatingPillService
+import org.canarinho.voice.util.HardwareProfiler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

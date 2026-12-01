@@ -1,4 +1,4 @@
-package com.pcestari.flowlocal.service
+package org.canarinho.voice.service
 
 import android.Manifest
 import android.app.AlarmManager
@@ -11,7 +11,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.pcestari.flowlocal.ai.CanarinhoEngineManager
+import org.canarinho.voice.ai.CanarinhoEngineManager
 
 class BootReceiver : BroadcastReceiver() {
 
@@ -91,6 +91,6 @@ class BootReceiver : BroadcastReceiver() {
         private const val REQUEST_CODE_BOOT_DELAY = 2101
         private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
         private const val ACTION_HTC_QUICKBOOT_POWERON = "com.htc.intent.action.QUICKBOOT_POWERON"
-        const val ACTION_DELAYED_START_PILL = "com.pcestari.flowlocal.ACTION_DELAYED_START_PILL"
+        const val ACTION_DELAYED_START_PILL = "org.canarinho.voice.ACTION_DELAYED_START_PILL"
     }
 }

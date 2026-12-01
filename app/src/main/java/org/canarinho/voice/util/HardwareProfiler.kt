@@ -1,4 +1,4 @@
-﻿package com.pcestari.flowlocal.util
+package org.canarinho.voice.util
 
 import android.app.ActivityManager
 import android.content.Context

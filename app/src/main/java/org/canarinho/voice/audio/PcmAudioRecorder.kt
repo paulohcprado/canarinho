@@ -1,4 +1,4 @@
-package com.pcestari.flowlocal.audio
+package org.canarinho.voice.audio
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
