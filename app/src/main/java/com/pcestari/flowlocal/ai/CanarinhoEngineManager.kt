@@ -22,6 +22,7 @@ object CanarinhoEngineManager {
     const val KEY_AI_REFINER_ENABLED = "ai_refiner_enabled"
     const val KEY_REFINER_VARIANT = "refiner_variant"
     const val KEY_CUSTOM_CONTEXT = "custom_context"
+    const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
 
     const val MODEL_SMALL = "small"
     const val MODEL_TURBO = "turbo"
