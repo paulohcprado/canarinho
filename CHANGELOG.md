@@ -9,6 +9,7 @@
 ### [0.11-alpha] — Pré-release (2026-11-30)
 
 #### Adicionado
+- **Identificador de pacote padrão open-source (`org.canarinho.voice`):** desvinculado de qualquer nome pessoal, seguindo a convenção de mercado de projetos abertos Android.
 - **Interface em 4 abas (`Início`, `Modelos`, `Dúvidas`, `Sobre`):**
   - **Início:** painel principal com manifesto *Privacy by Design*, controle do botão flutuante, início no boot (1 min), resumo de status e card **Última Transcrição** (Copiar / Enviar).
   - **Modelos:** permissões mínimas, Whisper Small/Turbo/Híbrido, Corretor IA local (Qwen 2.5), contexto pessoal, idioma e aparência.
@@ -35,6 +36,7 @@
 ### [0.11-alpha] — Pre-release (2026-11-30)
 
 #### Added
+- **Open-source standard package ID (`org.canarinho.voice`):** decoupled from any personal name, following standard open-source Android conventions.
 - **4-Tab Material 3 UI (`Home`, `Models`, `Help`, `About`):** Privacy by Design dashboard, model/AI configuration, FAQ + direct [GitHub Issues](https://github.com/paulohcprado/canarinho/issues) support, and About/Manifesto screen with story, open-source commitment, and GitHub contribution channels.
 - **Bilingual Documentation (PT-BR & EN):** `README.md`, `PRIVACY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `LICENSE` (MIT), GitHub templates, and full Wiki.
 - **On-Demand Floating Pill (`FloatingPillService` + `CanarinhoTileService`):** uses only `SYSTEM_ALERT_WINDOW`, zero Accessibility, never dismisses your default keyboard; long-press (~1 s) or use Quick Settings to hide.

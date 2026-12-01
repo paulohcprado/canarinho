@@ -1,4 +1,4 @@
-package com.pcestari.flowlocal.service
+package org.canarinho.voice.service
 
 import android.Manifest
 import android.app.Notification
@@ -35,11 +35,11 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.pcestari.flowlocal.R
-import com.pcestari.flowlocal.ai.CanarinhoEngineManager
-import com.pcestari.flowlocal.audio.PcmAudioRecorder
-import com.pcestari.flowlocal.ui.EqualizerView
-import com.pcestari.flowlocal.ui.ProcessingProgressView
+import org.canarinho.voice.R
+import org.canarinho.voice.ai.CanarinhoEngineManager
+import org.canarinho.voice.audio.PcmAudioRecorder
+import org.canarinho.voice.ui.EqualizerView
+import org.canarinho.voice.ui.ProcessingProgressView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -603,7 +603,7 @@ class FloatingPillService : Service() {
         private const val TAG = "FloatingPillService"
         private const val NOTIFICATION_CHANNEL_ID = "canarinho_pill_channel"
         private const val NOTIFICATION_ID = 1101
-        const val ACTION_STOP = "com.pcestari.flowlocal.STOP_PILL"
+        const val ACTION_STOP = "org.canarinho.voice.STOP_PILL"
 
         @Volatile
         var isRunning: Boolean = false

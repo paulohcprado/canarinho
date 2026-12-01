@@ -1,4 +1,4 @@
-package com.pcestari.flowlocal.service
+package org.canarinho.voice.service
 
 import android.Manifest
 import android.content.BroadcastReceiver
@@ -23,12 +23,12 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.pcestari.flowlocal.MainActivity
-import com.pcestari.flowlocal.R
-import com.pcestari.flowlocal.ai.CanarinhoEngineManager
-import com.pcestari.flowlocal.audio.PcmAudioRecorder
-import com.pcestari.flowlocal.ui.EqualizerView
-import com.pcestari.flowlocal.ui.ProcessingProgressView
+import org.canarinho.voice.MainActivity
+import org.canarinho.voice.R
+import org.canarinho.voice.ai.CanarinhoEngineManager
+import org.canarinho.voice.audio.PcmAudioRecorder
+import org.canarinho.voice.ui.EqualizerView
+import org.canarinho.voice.ui.ProcessingProgressView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

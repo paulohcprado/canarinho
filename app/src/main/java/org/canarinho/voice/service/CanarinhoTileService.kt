@@ -1,4 +1,4 @@
-package com.pcestari.flowlocal.service
+package org.canarinho.voice.service
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -12,7 +12,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.pcestari.flowlocal.MainActivity
+import org.canarinho.voice.MainActivity
 
 class CanarinhoTileService : TileService() {
 
@@ -29,7 +29,7 @@ class CanarinhoTileService : TileService() {
     override fun onClick() {
         super.onClick()
         if (FloatingPillService.isRunning) {
-            getSharedPreferences(com.pcestari.flowlocal.ai.CanarinhoEngineManager.PREFS_NAME, MODE_PRIVATE)
+            getSharedPreferences(org.canarinho.voice.ai.CanarinhoEngineManager.PREFS_NAME, MODE_PRIVATE)
                 .edit()
                 .putBoolean("pill_enabled", false)
                 .apply()

@@ -98,7 +98,7 @@
     </LinearLayout>
 
     <!-- Equalizador delicado 60 FPS -->
-    <com.pcestari.flowlocal.ui.EqualizerView
+    <org.canarinho.voice.ui.EqualizerView
         android:id="@+id/ime_equalizer"
         android:layout_width="match_parent"
         android:layout_height="44dp"
@@ -139,7 +139,7 @@
                 android:src="@android:drawable/ic_btn_speak_now"
                 android:tint="#FFFFFF" />
 
-            <com.pcestari.flowlocal.ui.ProcessingProgressView
+            <org.canarinho.voice.ui.ProcessingProgressView
                 android:id="@+id/ime_progress"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

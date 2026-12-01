@@ -1,9 +1,9 @@
-package com.pcestari.flowlocal.ai
+package org.canarinho.voice.ai
 
 import android.content.Context
 import android.os.Process
 import android.util.Log
-import com.pcestari.flowlocal.util.HardwareProfiler
+import org.canarinho.voice.util.HardwareProfiler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -12,11 +12,11 @@ import kotlin.math.abs
 
 object CanarinhoEngineManager {
     private const val TAG = "CanarinhoEngine"
-    const val PREFS_NAME = "flow_prefs"
-    const val ACTION_RELOAD_ENGINE = "com.pcestari.flowlocal.RELOAD_ENGINE"
-    const val ACTION_UPDATE_UI = "com.pcestari.flowlocal.UPDATE_UI"
-    const val ACTION_PILL_STATE_CHANGED = "com.pcestari.flowlocal.PILL_STATE_CHANGED"
-    const val ACTION_LAST_TRANSCRIPT_UPDATED = "com.pcestari.flowlocal.LAST_TRANSCRIPT_UPDATED"
+    const val PREFS_NAME = "canarinho_prefs"
+    const val ACTION_RELOAD_ENGINE = "org.canarinho.voice.RELOAD_ENGINE"
+    const val ACTION_UPDATE_UI = "org.canarinho.voice.UPDATE_UI"
+    const val ACTION_PILL_STATE_CHANGED = "org.canarinho.voice.PILL_STATE_CHANGED"
+    const val ACTION_LAST_TRANSCRIPT_UPDATED = "org.canarinho.voice.LAST_TRANSCRIPT_UPDATED"
     const val KEY_LAST_TRANSCRIPT = "last_transcript"
     const val KEY_LAST_MODEL_USED = "last_model_used"
     const val KEY_AI_REFINER_ENABLED = "ai_refiner_enabled"
