@@ -88,7 +88,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="Nenhuma aplicação de alto desempenho deveria estar acima da sua segurança. Todo o processamento de voz e contexto ocorre localmente no seu aparelho — sem Acessibilidade e compatível com apps bancários."
+                            android:text="Nenhuma aplicação de alto desempenho deveria estar acima da sua segurança. Todo o processamento de voz e contexto ocorre localmente no seu aparelho — compatível com aplicativos bancários, carteiras digitais/cripto, ferramentas corporativas de trabalho e qualquer app pessoal."
                             android:textSize="12.5sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -408,7 +408,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
-                            android:hint="Contexto / termos pessoais (ex.: GitHub, Antigravity, Nubank, Canarinho, release)"
+                            android:hint="Contexto / termos pessoais (ex.: termos técnicos, nomes próprios, siglas do trabalho, projetos)"
                             android:inputType="textMultiLine|textCapSentences"
                             android:minLines="2"
                             android:textSize="13sp" />
@@ -509,7 +509,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Por que o Canarinho não bloqueia o Nubank nem outros bancos?"
+                            android:text="Por que o Canarinho não bloqueia bancos, carteiras cripto ou apps corporativos?"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -518,7 +518,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.85"
-                            android:text="Porque removemos completamente a permissão de Acessibilidade (BIND_ACCESSIBILITY_SERVICE) e o acesso amplo a arquivos. O Canarinho segue Privacy by Design: ele não lê sua tela, não intercepta senhas e usa apenas microfone e sobreposição sob demanda."
+                            android:text="Porque removemos completamente a permissão de Acessibilidade (BIND_ACCESSIBILITY_SERVICE) e o acesso amplo a arquivos. O Canarinho segue Privacy by Design: ele não lê sua tela, não intercepta senhas nem interfere em aplicativos bancários, movimentação financeira, carteiras de criptomoedas, ferramentas corporativas de e-mail/colaboração ou qualquer app pessoal."
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -757,7 +757,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Nossa História: o que faz e o porquê"
+                            android:text="A História de um Inconformado: o que faz e o porquê"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -766,7 +766,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.86"
-                            android:text="O Canarinho nasceu de uma necessidade real: ditar mensagens, ideias e textos longos em português no Android com qualidade profissional — sem enviar nossa voz para servidores de terceiros e sem que o celular bloqueasse aplicativos bancários por causa de permissões invasivas.\n\nO que faz: transforma sua voz em texto 100% localmente usando modelos abertos de IA (OpenAI Whisper INT8 via Sherpa-ONNX e Qwen 2.5 opcional via MediaPipe), respeitando o hardware do seu celular e a sua privacidade."
+                            android:text="O Canarinho nasceu da inconformidade diante de uma dor real: ter que pagar mensalmente por ferramentas que rastreiam o usuário o tempo todo, escutam sua voz continuamente, usam suas falas para enriquecer bases de dados externas e ainda cortam o acesso assim que a assinatura deixa de ser renovada.\n\nA Inteligência Artificial não é a vilã — o que define o impacto dela é como ela é usada. O próprio Canarinho utiliza IA moderna e aberta (Whisper INT8 via Sherpa-ONNX e Qwen 2.5 opcional via MediaPipe), mas rodando 100% localmente no seu aparelho, a serviço exclusivamente do usuário e sem comprometer aplicativos bancários, carteiras financeiras/cripto ou sistemas corporativos de trabalho."
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -804,7 +804,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.85"
-                            android:text="Privacy by Design (&quot;privacidade desde a concepção&quot;), conceito criado nos anos 1990 por Ann Cavoukian e base da LGPD (Brasil) e do GDPR (Europa), guia cada linha do Canarinho nos seus 7 princípios:\n\n1. Proativo e não reativo: removemos Acessibilidade e storage amplo antes de gerar risco ao usuário.\n2. Privacidade como padrão (Privacy by Default): funciona 100% offline sem exigir ajustes.\n3. Privacidade incorporada ao design: a inferência local faz parte do núcleo do app.\n4. Funcionalidade total (soma positiva): alta precisão em português sem abrir mão da segurança.\n5. Segurança de ponta a ponta: áudio processado apenas em RAM e descartado em seguida.\n6. Visibilidade e transparência: código aberto e auditável no GitHub.\n7. Respeito pela privacidade do usuário: você controla microfone, pílula e modelos."
+                            android:text="Privacy by Design (&quot;privacidade desde a concepção&quot;), conceito criado nos anos 1990 por Ann Cavoukian e base da LGPD (Brasil) e do GDPR (Europa), guia cada linha do Canarinho nos seus 7 princípios:\n\n1. Proativo e não reativo: removemos Acessibilidade e armazenamento amplo antes de gerar risco a apps bancários, financeiros ou corporativos.\n2. Privacidade como padrão (Privacy by Default): funciona 100% offline sem exigir ajustes.\n3. Privacidade incorporada ao design: a inferência local faz parte do núcleo do app.\n4. Funcionalidade total (soma positiva): alta precisão em voz sem abrir mão da segurança.\n5. Segurança de ponta a ponta: áudio processado apenas em RAM e descartado logo em seguida.\n6. Visibilidade e transparência: código aberto e auditável no GitHub.\n7. Respeito pela privacidade do usuário: você controla microfone, pílula e modelos."
                             android:textSize="12.5sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -833,7 +833,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.86"
-                            android:text="Inspirado pela filosofia do software livre, do Linux e da comunidade open-source, o Canarinho é distribuído sob a Licença MIT e sempre será gratuito e aberto.\n\nPrivacidade real só existe quando não depende de promessas fechadas: qualquer pessoa pode ler, auditar, compilar, melhorar e compartilhar o código livremente — sem assinaturas, sem anúncios, sem rastreadores e sem monetização dos seus dados."
+                            android:text="Inspirado pela filosofia do software aberto, do Linux e da Licença MIT, o Canarinho sempre será gratuito e aberto por 4 motivos essenciais:\n\n1. Privacidade exige código auditável: qualquer pessoa pode ler, verificar e compilar o app sem depender de promessas fechadas.\n2. Nasceu de uma dor real: rejeitamos o modelo de cobrar mensalidades recorrentes por apps que escutam sua voz, rastreiam seu uso, enriquecem bases de dados externas e encerram seu acesso caso a assinatura não seja renovada.\n3. IA a favor das pessoas: a Inteligência Artificial não é vilã — quando aberta e executada localmente, ela amplifica sua produtividade sem explorar seus dados.\n4. Cultura aberta e colaborativa: livre para usar, estudar, melhorar e compartilhar com toda a comunidade."
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
