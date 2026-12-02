@@ -96,14 +96,26 @@ Inspirado pela cultura do **software aberto**, do **Linux** e pela **[Licença M
 
 ### 🛠️ Compilação e Testes a partir do Código-Fonte
 
-**Pré-requisitos:** JDK 17+, Android SDK (`compileSdk 35`, `minSdk 26`), Gradle 8.7+.
+**Pré-requisitos:** JDK 17+ e Android SDK (`compileSdk 35`, `minSdk 26`). O projeto já inclui o **Gradle Wrapper (`./gradlew`)** oficial na raiz.
 
 ```bash
 git clone https://github.com/paulohcprado/canarinho.git
 cd canarinho
-# Executa os 23 testes unitários e integrados + Android Lint + APK release
-gradle :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+# Executa os 23 testes unitários e integrados + Android Lint + APK debug
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
+
+### 📂 Mapa do Código-Fonte (Auditoria Rápida)
+
+Todo o código do **Canarinho** é aberto em Kotlin na branch `main`:
+
+- **Interface & Ciclo de Vida:** [`app/src/main/java/org/canarinho/voice/MainActivity.kt`](./app/src/main/java/org/canarinho/voice/MainActivity.kt) e layouts XML em [`app/src/main/res/layout/`](./app/src/main/res/layout/)
+- **Motores de IA Offline:** [`WhisperEngine.kt`](./app/src/main/java/org/canarinho/voice/ai/WhisperEngine.kt), [`TextRefinerEngine.kt`](./app/src/main/java/org/canarinho/voice/ai/TextRefinerEngine.kt), [`CanarinhoEngineManager.kt`](./app/src/main/java/org/canarinho/voice/ai/CanarinhoEngineManager.kt)
+- **ML Adaptativo Local & Criptografia:** [`AdaptiveAccelerator.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveAccelerator.kt), [`AdaptiveLearningDb.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveLearningDb.kt), [`AdaptiveScoring.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveScoring.kt), [`AdaptiveCrypto.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveCrypto.kt)
+- **Serviços & Áudio:** [`FloatingPillService.kt`](./app/src/main/java/org/canarinho/voice/service/FloatingPillService.kt), [`CanarinhoInputMethodService.kt`](./app/src/main/java/org/canarinho/voice/service/CanarinhoInputMethodService.kt), [`CanarinhoTileService.kt`](./app/src/main/java/org/canarinho/voice/service/CanarinhoTileService.kt), [`BootReceiver.kt`](./app/src/main/java/org/canarinho/voice/service/BootReceiver.kt), [`PcmAudioRecorder.kt`](./app/src/main/java/org/canarinho/voice/audio/PcmAudioRecorder.kt)
+- **Segurança & Configuração Android:** [`AndroidManifest.xml`](./app/src/main/AndroidManifest.xml), [`network_security_config.xml`](./app/src/main/res/xml/network_security_config.xml), [`data_extraction_rules.xml`](./app/src/main/res/xml/data_extraction_rules.xml)
+- **Testes Unitários & Integrados (23 testes):** [`app/src/test/java/org/canarinho/voice/`](./app/src/test/java/org/canarinho/voice/)
+- **Bibliotecas Nativas (`jniLibs`):** os binários `arm64-v8a` em [`app/src/main/jniLibs/arm64-v8a/`](./app/src/main/jniLibs/arm64-v8a/) são compilações oficiais dos projetos open-source [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) e [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 
 ---
 
@@ -172,10 +184,22 @@ Inspired by **open-source software**, **Linux**, and the **[MIT License](./LICEN
 ### 📲 Installation, Testing & Building from Source
 
 1. Download **`Canarinho-v0.12-alpha-arm64.apk`** from **[Releases](https://github.com/paulohcprado/canarinho/releases)** (`arm64-v8a`, Android 8.0+).
-2. Or test and build from source with JDK 17+, Android SDK (`compileSdk 35`, `minSdk 26`), and Gradle 8.7+:
+2. Or test and build from source with JDK 17+ and Android SDK (`compileSdk 35`, `minSdk 26`) using the bundled **Gradle Wrapper (`./gradlew`)**:
 
 ```bash
 git clone https://github.com/paulohcprado/canarinho.git
 cd canarinho
-gradle :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
+
+### 📂 Source Code Map (Quick Audit)
+
+All **Canarinho** application code is open-source Kotlin on `main`:
+
+- **UI & Entry Point:** [`MainActivity.kt`](./app/src/main/java/org/canarinho/voice/MainActivity.kt) & XML layouts in [`app/src/main/res/layout/`](./app/src/main/res/layout/)
+- **On-Device AI Engines:** [`WhisperEngine.kt`](./app/src/main/java/org/canarinho/voice/ai/WhisperEngine.kt), [`TextRefinerEngine.kt`](./app/src/main/java/org/canarinho/voice/ai/TextRefinerEngine.kt), [`CanarinhoEngineManager.kt`](./app/src/main/java/org/canarinho/voice/ai/CanarinhoEngineManager.kt)
+- **Adaptive ML & AES-256-GCM Encryption:** [`app/src/main/java/org/canarinho/voice/ml/`](./app/src/main/java/org/canarinho/voice/ml/)
+- **Services & Audio Pipeline:** [`app/src/main/java/org/canarinho/voice/service/`](./app/src/main/java/org/canarinho/voice/service/) & [`PcmAudioRecorder.kt`](./app/src/main/java/org/canarinho/voice/audio/PcmAudioRecorder.kt)
+- **Android Security Manifest & Configs:** [`AndroidManifest.xml`](./app/src/main/AndroidManifest.xml), [`network_security_config.xml`](./app/src/main/res/xml/network_security_config.xml), [`data_extraction_rules.xml`](./app/src/main/res/xml/data_extraction_rules.xml)
+- **Unit & Integration Tests (23 tests):** [`app/src/test/java/org/canarinho/voice/`](./app/src/test/java/org/canarinho/voice/)
+- **Native Runtime Libraries:** prebuilt `arm64-v8a` `.so` libraries in [`app/src/main/jniLibs/arm64-v8a/`](./app/src/main/jniLibs/arm64-v8a/) come from upstream open-source [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
