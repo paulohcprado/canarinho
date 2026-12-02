@@ -1,0 +1,57 @@
+package org.canarinho.voice.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TextRefinerEngineTest {
+
+    @Test
+    fun isFaithfulEdit_acceptsMinorGrammarAndSpellingFixes() {
+        assertTrue(
+            TextRefinerEngine.isFaithfulEdit(
+                original = "nos foi no mercado e comprou pao cafe",
+                candidate = "Nós fomos no mercado e compramos pão e café."
+            )
+        )
+    }
+
+    @Test
+    fun isFaithfulEdit_rejectsHallucinatedReplyOrSummary() {
+        assertFalse(
+            TextRefinerEngine.isFaithfulEdit(
+                original = "preciso mandar um email amanha cedo sobre o relatorio",
+                candidate = "Claro! Aqui está um modelo de e-mail profissional que você pode enviar amanhã cedo para sua equipe."
+            )
+        )
+        assertFalse(
+            TextRefinerEngine.isFaithfulEdit(
+                original = "hoje a reuniao de arquitetura foi adiada para quinta de manha",
+                candidate = "Reunião adiada."
+            )
+        )
+    }
+
+    @Test
+    fun applyLightweightCleanup_removesFillersDuplicatesAndFixesCapitalization() {
+        val cleaned = TextRefinerEngine.applyLightweightCleanup(
+            "  hum, muito muito bom ,  vamos testar.  éé proximo passo  "
+        )
+        assertEquals("Muito bom, vamos testar. Proximo passo", cleaned)
+    }
+
+    @Test
+    fun buildRefinementPrompt_adaptsToPtEnEsAndAuto() {
+        val pt = TextRefinerEngine.buildRefinementPrompt("teste", "Canarinho", "pt")
+        val en = TextRefinerEngine.buildRefinementPrompt("test", "Canarinho", "en")
+        val es = TextRefinerEngine.buildRefinementPrompt("prueba", "Canarinho", "es")
+        val auto = TextRefinerEngine.buildRefinementPrompt("bonjour", "", "auto")
+
+        assertTrue(pt.contains("Corrija APENAS"))
+        assertTrue(pt.contains("Canarinho"))
+        assertTrue(en.contains("Fix ONLY spelling"))
+        assertTrue(es.contains("Corrige SOLO ortografía"))
+        assertTrue(auto.contains("preserving its original language"))
+    }
+}

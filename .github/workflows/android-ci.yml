@@ -50,13 +50,15 @@ jobs:
             exit 1
           fi
 
-      - name: Compile Debug APK & Run Android Lint
-        run: gradle :app:assembleDebug :app:lintDebug --no-daemon --stacktrace
+      - name: Run Unit & Integration Tests, Compile Debug APK & Android Lint
+        run: gradle :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --no-daemon --stacktrace
 
-      - name: Upload Lint Report on Failure
+      - name: Upload Test & Lint Reports on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: android-lint-report
-          path: app/build/reports/lint-results-debug.html
+          name: android-ci-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
           if-no-files-found: ignore

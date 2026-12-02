@@ -6,6 +6,24 @@
 
 ## 🇧🇷 Português
 
+### [0.12-alpha] — Pré-release (2026-12-01 • `versionCode 9`)
+
+#### Adicionado
+- **⚡ Aceleração por Machine Learning Adaptativo Local (`org.canarinho.voice.ml`):**
+  - **Banco SQLite local (`canarinho_adaptive_ml.db`):** armazena exclusivamente padrões de correção, vocabulário frequente e perfis numéricos de desempenho (nunca áudio), isolado do backup em nuvem.
+  - **Fast-Path de Correções Aprendidas (`< 2 ms`):** evita acionar o LLM local Qwen 2.5 em frases/padrões já aprendidos ou falas limpas com vocabulário conhecido, economizando tipicamente **1,5 s a 5 s** por ditado (selo `TURBO+ML` / `SMALL+ML`).
+  - **Otimizador de Threads por Multi-Armed Bandit (UCB1):** aprende automaticamente a quantidade de threads CPU mais rápida para o chip ARM *big.LITTLE* do dispositivo com base no RTF real observado.
+  - **Compressão de Pausas Longas (`WhisperEngine.compressLongSilences`):** encurta silêncios mortos (`> 1,0 s`) durante a fala para `0,35 s`, reduzindo a carga do Whisper sem cortar palavras.
+  - **Controle de Tamanho + Priorização LFU com Decaimento Temporal:** chave **Liga/Desliga**, limite máximo configurável (**2 MB, 5 MB, 10 MB, 25 MB, 50 MB**), poda automática das entradas menos usadas/mais antigas + `VACUUM`, preservando sempre o que o usuário mais utiliza.
+  - **Exportar / Importar Criptografado por Senha (`.canarinhodb`):** criptografia autenticada **AES-256-GCM + PBKDF2-HMAC-SHA256 (100.000 iterações)** via Storage Access Framework (zero permissão de armazenamento), nos 3 idiomas (`PT-BR`, `EN`, `ES`).
+- **🧪 Suíte de 23 Testes Unitários e Integrados + CI Automatizado:**
+  - `AdaptiveCryptoTest` (7 testes unitários de criptografia AES-256-GCM / PBKDF2).
+  - `AdaptiveScoringTest` (4 testes unitários de LFU+decay, UCB1 Bandit, fast-path e extração fonética).
+  - `TextRefinerEngineTest` (4 testes unitários de trava de fidelidade, limpeza leve e prompts PT/EN/ES/AUTO).
+  - `WhisperAudioPipelineTest` (4 testes unitários de chunking > 26s, compressão de silêncio e deduplicação).
+  - `AdaptiveLearningIntegrationTest` (4 testes integrados com Robolectric + SQLite real + poda LFU + backup/restore criptografado).
+  - Workflow `.github/workflows/android-ci.yml` atualizado para executar `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug` em todo push/PR.
+
 ### [0.11-alpha] — Pré-release (2026-12-01 • `versionCode 8`)
 
 #### Adicionado
@@ -32,6 +50,20 @@
 ---
 
 ## 🇺🇸 English
+
+### [0.12-alpha] — Pre-release (2026-12-01 • `versionCode 9`)
+
+#### Added
+- **⚡ On-Device Adaptive Machine Learning Acceleration (`org.canarinho.voice.ml`):**
+  - **Local SQLite database (`canarinho_adaptive_ml.db`):** stores only compact correction patterns, frequent personal vocabulary, and numeric performance profiles (never audio), excluded from cloud backups.
+  - **Learned Correction Fast-Path (`< 2 ms`):** bypasses the heavy Qwen 2.5 LLM pass on recurring learned phrases or clean high-vocabulary speech, typically saving **1.5s–5s** per utterance (`TURBO+ML` / `SMALL+ML` badge).
+  - **UCB1 Multi-Armed Bandit CPU Thread Optimizer:** automatically discovers and locks onto the fastest thread count for the device's ARM *big.LITTLE* topology using observed RTF.
+  - **Long-Pause Silence Compression (`WhisperEngine.compressLongSilences`):** trims dead mid-utterance pauses (`> 1.0s`) down to `0.35s` to accelerate Whisper without clipping words.
+  - **Bounded Storage + LFU Time-Decay Pruning:** master **ON/OFF toggle**, configurable **Max DB Size** (**2 MB, 5 MB, 10 MB, 25 MB, 50 MB**), and automatic eviction of stale/rare entries + `VACUUM` while keeping frequent patterns prioritized.
+  - **Password-Encrypted Export & Import (`.canarinhodb`):** authenticated **AES-256-GCM + PBKDF2-HMAC-SHA256 (100,000 iterations)** via Storage Access Framework (zero storage permissions), fully localized (`PT-BR`, `EN`, `ES`).
+- **🧪 23 Automated Unit & Integration Tests + CI Execution:**
+  - `AdaptiveCryptoTest`, `AdaptiveScoringTest`, `TextRefinerEngineTest`, `WhisperAudioPipelineTest`, and Robolectric SQLite `AdaptiveLearningIntegrationTest`.
+  - `.github/workflows/android-ci.yml` updated to run `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug` on every push and PR.
 
 ### [0.11-alpha] — Pre-release (2026-12-01 • `versionCode 8`)
 

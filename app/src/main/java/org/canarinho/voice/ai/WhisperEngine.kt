@@ -26,12 +26,13 @@ class WhisperEngine(
         context: Context,
         modelType: String,
         numThreads: Int = 6,
-        languageCode: String = "pt"
+        languageCode: String = "pt",
+        initialRtf: Float? = null
     ) : this(
         modelDir = getModelDir(context, modelType).absolutePath,
         numThreads = numThreads,
         languageCode = languageCode,
-        defaultRtf = if (modelType == "small") 0.16f else 0.34f
+        defaultRtf = initialRtf ?: if (modelType == "small") 0.16f else 0.34f
     )
 
     private val recognizer: OfflineRecognizer
@@ -60,101 +61,14 @@ class WhisperEngine(
         recognizer = OfflineRecognizer(config = config)
     }
 
-    private fun prepareAudio(samples: FloatArray): FloatArray {
-        var peak = 0f
-        for (s in samples) {
-            val a = abs(s)
-            if (a > peak) peak = a
-        }
-        if (peak < 0.008f) return FloatArray(0)
+    private fun prepareAudio(samples: FloatArray): FloatArray =
+        prepareAudioSamples(samples)
 
-        val threshold = (peak * 0.06f).coerceIn(0.006f, 0.015f)
-        var start = 0
-        while (start < samples.size && abs(samples[start]) < threshold) start++
-        var end = samples.size - 1
-        while (end > start && abs(samples[end]) < threshold) end--
+    private fun splitIntoSmartChunks(samples: FloatArray): List<FloatArray> =
+        splitSamplesIntoSmartChunks(samples)
 
-        val safeStart = (start - 4800).coerceAtLeast(0)
-        val safeEnd = (end + 6400).coerceAtMost(samples.size - 1)
-        val trimmed = if (safeEnd > safeStart) {
-            samples.copyOfRange(safeStart, safeEnd + 1)
-        } else {
-            samples
-        }
-
-        if (peak in 0.012f..0.28f) {
-            val gain = (0.55f / peak).coerceAtMost(4.5f)
-            val normalized = FloatArray(trimmed.size)
-            for (i in trimmed.indices) {
-                normalized[i] = (trimmed[i] * gain).coerceIn(-1f, 1f)
-            }
-            return normalized
-        }
-        return trimmed
-    }
-
-    /**
-     * Splits long recordings (> 26s) at natural low-energy pauses so Whisper never hits its
-     * 30-second encoder ceiling and never cuts words mid-syllable.
-     */
-    private fun splitIntoSmartChunks(samples: FloatArray): List<FloatArray> {
-        if (samples.size <= MAX_CHUNK_SAMPLES) {
-            return listOf(samples)
-        }
-
-        val chunks = ArrayList<FloatArray>()
-        var cursor = 0
-        val n = samples.size
-
-        while (cursor < n) {
-            val remaining = n - cursor
-            if (remaining <= MAX_CHUNK_SAMPLES) {
-                if (remaining >= MIN_CHUNK_SAMPLES) {
-                    chunks.add(samples.copyOfRange(cursor, n))
-                }
-                break
-            }
-
-            // Search between 16s and 26s for the quietest 200ms pause to split cleanly
-            val searchStart = (cursor + MIN_SPLIT_SAMPLES).coerceAtMost(n - 1)
-            val searchEnd = (cursor + MAX_CHUNK_SAMPLES).coerceAtMost(n - 1)
-            val splitPoint = findQuietestSplitPoint(samples, searchStart, searchEnd)
-
-            // Include a tiny 100ms tail margin so the last word before the pause isn't clipped
-            val chunkEnd = (splitPoint + 1600).coerceAtMost(n)
-            chunks.add(samples.copyOfRange(cursor, chunkEnd))
-
-            // Start next chunk slightly before the pause midpoint to preserve consonant onset
-            val nextCursor = (splitPoint - 800).coerceAtLeast(cursor + MIN_SPLIT_SAMPLES)
-            cursor = if (nextCursor >= n - MIN_CHUNK_SAMPLES) n else nextCursor
-        }
-        return chunks
-    }
-
-    private fun findQuietestSplitPoint(samples: FloatArray, start: Int, end: Int): Int {
-        val window = 3200 // 200ms window
-        val step = 800    // 50ms step
-        if (end - start <= window) return end
-
-        var bestCenter = end
-        var bestRms = Double.MAX_VALUE
-
-        var pos = start
-        while (pos + window <= end) {
-            var sumSq = 0.0
-            for (i in pos until pos + window) {
-                val s = samples[i].toDouble()
-                sumSq += s * s
-            }
-            val rms = sqrt(sumSq / window)
-            if (rms < bestRms) {
-                bestRms = rms
-                bestCenter = pos + window / 2
-            }
-            pos += step
-        }
-        return bestCenter
-    }
+    private fun joinChunksCleanly(parts: List<String>): String =
+        joinChunkTranscripts(parts)
 
     private fun decodeSingleChunk(chunk: FloatArray): String {
         val stream = recognizer.createStream()
@@ -239,36 +153,6 @@ class WhisperEngine(
         return joinChunksCleanly(parts)
     }
 
-    private fun joinChunksCleanly(parts: List<String>): String {
-        if (parts.isEmpty()) return ""
-        if (parts.size == 1) return parts[0]
-
-        val sb = StringBuilder(parts[0].trim())
-        for (i in 1 until parts.size) {
-            val next = parts[i].trim()
-            if (next.isEmpty()) continue
-            val currentText = sb.toString()
-            val prevWords = currentText.split(Regex("\\s+"))
-            val nextWords = next.split(Regex("\\s+"))
-
-            // Deduplicate a single boundary word if the 100ms chunk overlap captured it twice
-            val dropFirst = prevWords.isNotEmpty() &&
-                nextWords.isNotEmpty() &&
-                prevWords.last().lowercase().trimEnd('.', ',', ';', '!', '?') ==
-                nextWords.first().lowercase().trimEnd('.', ',', ';', '!', '?')
-
-            val appendPart = if (dropFirst) {
-                nextWords.drop(1).joinToString(" ")
-            } else {
-                next
-            }
-            if (appendPart.isNotBlank()) {
-                sb.append(' ').append(appendPart)
-            }
-        }
-        return sb.toString().trim()
-    }
-
     fun release() {
         recognizer.release()
     }
@@ -282,6 +166,182 @@ class WhisperEngine(
         const val FILE_ENCODER = "encoder.int8.onnx"
         const val FILE_DECODER = "decoder.int8.onnx"
         const val FILE_TOKENS = "tokens.txt"
+
+        internal fun prepareAudioSamples(samples: FloatArray): FloatArray {
+            var peak = 0f
+            for (s in samples) {
+                val a = abs(s)
+                if (a > peak) peak = a
+            }
+            if (peak < 0.008f) return FloatArray(0)
+
+            val threshold = (peak * 0.06f).coerceIn(0.006f, 0.015f)
+            var start = 0
+            while (start < samples.size && abs(samples[start]) < threshold) start++
+            var end = samples.size - 1
+            while (end > start && abs(samples[end]) < threshold) end--
+
+            val safeStart = (start - 4800).coerceAtLeast(0)
+            val safeEnd = (end + 6400).coerceAtMost(samples.size - 1)
+            val trimmed = if (safeEnd > safeStart) {
+                samples.copyOfRange(safeStart, safeEnd + 1)
+            } else {
+                samples
+            }
+
+            // Compress abnormally long dead pauses (> 1.0s) down to 0.35s to speed up Whisper decoding
+            val compact = compressLongSilences(trimmed, silenceThreshold = (threshold * 0.85f).coerceAtLeast(0.005f))
+
+            if (peak in 0.012f..0.28f) {
+                val gain = (0.55f / peak).coerceAtMost(4.5f)
+                val normalized = FloatArray(compact.size)
+                for (i in compact.indices) {
+                    normalized[i] = (compact[i] * gain).coerceIn(-1f, 1f)
+                }
+                return normalized
+            }
+            return compact
+        }
+
+        internal fun compressLongSilences(
+            samples: FloatArray,
+            silenceThreshold: Float = 0.008f
+        ): FloatArray {
+            val frameSize = 800 // 50ms at 16 kHz
+            val maxPauseFrames = 20 // 1.0s pause triggers compression
+            val keepPauseFrames = 7 // keep natural 350ms pause
+            if (samples.size < frameSize * (maxPauseFrames + 4)) return samples
+
+            val totalFrames = samples.size / frameSize
+            val keepMask = BooleanArray(totalFrames) { true }
+            var silentRun = 0
+            var removedAny = false
+
+            for (f in 0 until totalFrames) {
+                var framePeak = 0f
+                val base = f * frameSize
+                for (i in base until base + frameSize) {
+                    val a = abs(samples[i])
+                    if (a > framePeak) framePeak = a
+                }
+                if (framePeak < silenceThreshold) {
+                    silentRun++
+                    if (silentRun > maxPauseFrames) {
+                        keepMask[f] = false
+                        removedAny = true
+                    }
+                } else {
+                    if (silentRun > maxPauseFrames) {
+                        // Keep the tail of the pause right before the next word onset
+                        val restoreStart = (f - keepPauseFrames / 2).coerceAtLeast(0)
+                        for (r in restoreStart until f) keepMask[r] = true
+                    }
+                    silentRun = 0
+                }
+            }
+            if (!removedAny) return samples
+
+            var keptSamples = samples.size % frameSize
+            for (f in 0 until totalFrames) if (keepMask[f]) keptSamples += frameSize
+            val out = FloatArray(keptSamples)
+            var dst = 0
+            for (f in 0 until totalFrames) {
+                if (keepMask[f]) {
+                    System.arraycopy(samples, f * frameSize, out, dst, frameSize)
+                    dst += frameSize
+                }
+            }
+            val rem = samples.size % frameSize
+            if (rem > 0) {
+                System.arraycopy(samples, totalFrames * frameSize, out, dst, rem)
+            }
+            return out
+        }
+
+        internal fun splitSamplesIntoSmartChunks(samples: FloatArray): List<FloatArray> {
+            if (samples.size <= MAX_CHUNK_SAMPLES) {
+                return listOf(samples)
+            }
+
+            val chunks = ArrayList<FloatArray>()
+            var cursor = 0
+            val n = samples.size
+
+            while (cursor < n) {
+                val remaining = n - cursor
+                if (remaining <= MAX_CHUNK_SAMPLES) {
+                    if (remaining >= MIN_CHUNK_SAMPLES) {
+                        chunks.add(samples.copyOfRange(cursor, n))
+                    }
+                    break
+                }
+
+                val searchStart = (cursor + MIN_SPLIT_SAMPLES).coerceAtMost(n - 1)
+                val searchEnd = (cursor + MAX_CHUNK_SAMPLES).coerceAtMost(n - 1)
+                val splitPoint = findQuietestSplitPoint(samples, searchStart, searchEnd)
+
+                val chunkEnd = (splitPoint + 1600).coerceAtMost(n)
+                chunks.add(samples.copyOfRange(cursor, chunkEnd))
+
+                val nextCursor = (splitPoint - 800).coerceAtLeast(cursor + MIN_SPLIT_SAMPLES)
+                cursor = if (nextCursor >= n - MIN_CHUNK_SAMPLES) n else nextCursor
+            }
+            return chunks
+        }
+
+        private fun findQuietestSplitPoint(samples: FloatArray, start: Int, end: Int): Int {
+            val window = 3200
+            val step = 800
+            if (end - start <= window) return end
+
+            var bestCenter = end
+            var bestRms = Double.MAX_VALUE
+
+            var pos = start
+            while (pos + window <= end) {
+                var sumSq = 0.0
+                for (i in pos until pos + window) {
+                    val s = samples[i].toDouble()
+                    sumSq += s * s
+                }
+                val rms = sqrt(sumSq / window)
+                if (rms < bestRms) {
+                    bestRms = rms
+                    bestCenter = pos + window / 2
+                }
+                pos += step
+            }
+            return bestCenter
+        }
+
+        internal fun joinChunkTranscripts(parts: List<String>): String {
+            if (parts.isEmpty()) return ""
+            if (parts.size == 1) return parts[0]
+
+            val sb = StringBuilder(parts[0].trim())
+            for (i in 1 until parts.size) {
+                val next = parts[i].trim()
+                if (next.isEmpty()) continue
+                val currentText = sb.toString()
+                val prevWords = currentText.split(Regex("\\s+"))
+                val nextWords = next.split(Regex("\\s+"))
+
+                val dropFirst = prevWords.isNotEmpty() &&
+                    nextWords.isNotEmpty() &&
+                    prevWords.last().lowercase().trimEnd('.', ',', ';', '!', '?') ==
+                    nextWords.first().lowercase().trimEnd('.', ',', ';', '!', '?')
+
+                val appendPart = if (dropFirst) {
+                    nextWords.drop(1).joinToString(" ")
+                } else {
+                    next
+                }
+                if (appendPart.isNotBlank()) {
+                    sb.append(' ').append(appendPart)
+                }
+            }
+            return sb.toString().trim()
+        }
 
         fun getModelsRootDir(context: Context): File {
             return context.getExternalFilesDir("models") ?: File(context.filesDir, "models")
