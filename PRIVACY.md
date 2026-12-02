@@ -34,6 +34,13 @@ O Canarinho nasceu da inconformidade com um modelo de mercado em que o usuário 
 
 Não somos contra a Inteligência Artificial — nós mesmos utilizamos modelos abertos de IA. A diferença é **como** ela é aplicada: localmente no seu hardware, sem extrair dados, sem alimentar servidores terceiros e sempre sob seu controle.
 
+### Banco de Dados Local de Aprendizado Adaptativo (`canarinho_adaptive_ml.db`)
+- **O que grava:** exclusivamente padrões compactos de correção textual (`learned_corrections`), frequência de vocabulário (`learned_vocabulary`) e métricas numéricas de desempenho por thread/modelo (`perf_profiles`).
+- **O que NUNCA grava:** nenhum arquivo de áudio, gravação de voz, senha, identificador de conta ou telemetria externa.
+- **Controle total do usuário:** possui chave **Liga/Desliga**, **limite máximo configurável** (`2 MB` a `50 MB`) com poda automática LFU + decaimento temporal + `VACUUM`, botão **Limpar Base Local** e exclusão obrigatória de backups em nuvem (`allowBackup="false"`, `data_extraction_rules.xml`).
+- **Backup criptografado sob demanda (`.canarinhodb`):** usa **AES-256-GCM + PBKDF2-HMAC-SHA256 (100.000 iterações)** com senha definida por você e *salt*/IV aleatórios via Storage Access Framework (zero permissão de armazenamento).
+- **Verificação automatizada:** 23 **testes unitários e integrados** (incluindo SQLite real via Robolectric) validam a criptografia, a poda sob limite, o botão liga/desliga e os guardrails de privacidade em todo Pull Request no GitHub Actions.
+
 ### Permissões do Android e finalidade exata
 
 - `RECORD_AUDIO`: captura a voz apenas enquanto você inicia a gravação.
@@ -71,6 +78,13 @@ In **Canarinho** (`org.canarinho.voice`), privacy is neither an afterthought nor
 ### AI Is Not the Villain — What Matters Is *How* It Is Used
 
 Canarinho was born from refusing to pay monthly subscriptions for apps that constantly track users, listen to their voices, enrich third-party commercial datasets, and revoke access the moment a subscription lapses. We embrace open-source AI — running **100% on your own device**, strictly in service of you.
+
+### Local Adaptive Learning Database (`canarinho_adaptive_ml.db`)
+- **What is stored:** strictly compact text correction patterns (`learned_corrections`), personal vocabulary frequency (`learned_vocabulary`), and numeric thread/model performance profiles (`perf_profiles`).
+- **What is NEVER stored:** zero audio files, zero voice recordings, zero credentials, and zero telemetry.
+- **Full user control:** dedicated **ON/OFF toggle**, configurable **max DB size** (`2 MB` – `50 MB`) with automatic LFU + time-decay pruning + `VACUUM`, **Clear Local Database** button, and mandatory exclusion from cloud backups (`allowBackup="false"`, `data_extraction_rules.xml`).
+- **On-demand encrypted backup (`.canarinhodb`):** authenticated **AES-256-GCM + PBKDF2-HMAC-SHA256 (100,000 iterations)** with random salt/IV via Android SAF (zero storage permissions).
+- **Automated verification:** 23 **unit and integration tests** (including real SQLite via Robolectric) continuously verify encryption, bounded LFU pruning, ON/OFF isolation, and manifest privacy guardrails on every Pull Request in GitHub Actions.
 
 ### Android Permissions Explained
 
