@@ -112,13 +112,42 @@
     <string name="download_refiner_error">Error downloading AI refiner: %1$s.</string>
     <string name="hint_custom_context">Personal context / vocabulary (e.g., technical terms, proper names, work acronyms, projects)</string>
 
-    <string name="section_dictation_language">4. Dictation &amp; App Language</string>
+    <string name="section_adaptive_ml">4. On-Device Adaptive ML Acceleration</string>
+    <string name="switch_adaptive_ml_label">Learn local patterns to speed up transcriptions</string>
+    <string name="adaptive_ml_desc" formatted="false">Learns frequent vocabulary, recurring corrections, and optimal CPU threads locally in SQLite (100% offline). Automatically prunes stale/rare entries to respect your size cap below.</string>
+    <string name="adaptive_ml_max_size_label">Maximum local database size:</string>
+    <string name="adaptive_ml_size_option">%1$d MB</string>
+    <string name="adaptive_ml_size_option_rec">%1$d MB (Recommended)</string>
+    <string name="adaptive_ml_stats_active">Local DB: %1$s / %2$d MB • %3$d patterns • %4$d words • %5$d fast-paths (~%6$ds saved)</string>
+    <string name="adaptive_ml_stats_off">Adaptive learning turned off • Saved DB: %1$s (%2$d patterns)</string>
+    <string name="btn_adaptive_export">Export (Password)</string>
+    <string name="btn_adaptive_import">Import (Password)</string>
+    <string name="btn_adaptive_clear">Clear Local Database</string>
+    <string name="adaptive_dialog_export_title">🔒 Export Encrypted Database</string>
+    <string name="adaptive_dialog_export_msg">Choose a password (at least 4 characters) to protect the backup with AES-256-GCM encryption:</string>
+    <string name="adaptive_dialog_import_title">🔓 Import Encrypted Database</string>
+    <string name="adaptive_dialog_import_msg">Enter the password used when exporting this .canarinhodb file:</string>
+    <string name="adaptive_password_hint">Password (min. 4 characters)</string>
+    <string name="adaptive_password_confirm_hint">Confirm password</string>
+    <string name="adaptive_dialog_confirm">Continue</string>
+    <string name="adaptive_err_password_short">Password must be at least 4 characters long.</string>
+    <string name="adaptive_err_password_mismatch">Passwords do not match.</string>
+    <string name="adaptive_toast_export_ok">Encrypted database exported successfully!</string>
+    <string name="adaptive_toast_export_err">Error exporting database: %1$s</string>
+    <string name="adaptive_toast_import_ok">Imported: %1$d patterns, %2$d words, and %3$d profiles!</string>
+    <string name="adaptive_toast_import_wrong_pw">Incorrect password or corrupted backup file.</string>
+    <string name="adaptive_dialog_clear_title">Clear adaptive learning database?</string>
+    <string name="adaptive_dialog_clear_msg">This will erase all locally learned patterns and performance stats. You can export an encrypted backup first.</string>
+    <string name="adaptive_btn_clear_confirm">Clear now</string>
+    <string name="adaptive_toast_cleared">Local learning database cleared!</string>
+
+    <string name="section_dictation_language">5. Dictation &amp; App Language</string>
     <string name="dictation_lang_pt">Portuguese / Português (Fast / Fixed)</string>
     <string name="dictation_lang_en">English (Fast / Fixed)</string>
     <string name="dictation_lang_es">Spanish / Español (Fast / Fixed)</string>
     <string name="dictation_lang_auto">Automatic (Detect spoken language)</string>
 
-    <string name="section_pill_appearance">5. Floating Button Appearance</string>
+    <string name="section_pill_appearance">6. Floating Button Appearance</string>
     <string name="label_pill_size">Button size: %1$d dp</string>
     <string name="label_pill_alpha">Opacity: %1$d%%</string>
 

@@ -21,8 +21,8 @@ android {
         applicationId = "org.canarinho.voice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.11-alpha"
+        versionCode = 9
+        versionName = "0.12-alpha"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -67,6 +67,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -76,4 +79,9 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.google.mediapipe:tasks-genai:0.10.24")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }

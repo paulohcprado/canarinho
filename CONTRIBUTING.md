@@ -22,7 +22,7 @@ O **Canarinho** (`org.canarinho.voice`) é um projeto **gratuito, de código abe
    - Crie uma branch dedicada (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
    - Siga o padrão de formatação definido em `.editorconfig`.
    - Mantenha o código limpo, sem arquivos sensíveis (`*.jks`, `keystore.properties`, `*.apk`, `chaves.zip`).
-   - Garanta que `gradle :app:assembleDebug :app:lintDebug` passa com **0 erros**.
+   - Garanta que `gradle :app:testDebugUnitTest :app:assembleDebug :app:lintDebug` passa com **0 erros** (todos os testes unitários e integrados verdes).
    - Abra um **[Pull Request](https://github.com/paulohcprado/canarinho/pulls)** preenchendo o checklist de privacidade e qualidade.
 
 ---
@@ -45,7 +45,7 @@ O **Canarinho** (`org.canarinho.voice`) é um projeto **gratuito, de código abe
    - Create a dedicated branch (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
    - Follow formatting conventions in `.editorconfig`.
    - Keep commits free of sensitive/generated files (`*.jks`, `keystore.properties`, `*.apk`, `chaves.zip`).
-   - Verify `gradle :app:assembleDebug :app:lintDebug` passes with **0 errors**.
+   - Verify `gradle :app:testDebugUnitTest :app:assembleDebug :app:lintDebug` passes with **0 errors** (all unit & integration tests passing).
    - Open a **[Pull Request](https://github.com/paulohcprado/canarinho/pulls)** completing the privacy and quality checklist.
 
 Thank you for helping build free, open, privacy-first software! 🐤

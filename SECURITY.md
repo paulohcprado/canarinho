@@ -14,8 +14,8 @@ A segurança e a privacidade (**Privacy by Design**) são pilares inegociáveis 
 
 | Versão | Suporte de Segurança |
 |---|---|
-| `0.11-alpha` (branch `main`) | ✅ Suportada |
-| Versões anteriores | ❌ Não suportadas |
+| `0.12-alpha` (branch `main`) | ✅ Suportada |
+| `0.11-alpha` e anteriores | ❌ Não suportadas |
 
 ### Como relatar uma vulnerabilidade
 
@@ -41,7 +41,8 @@ A segurança e a privacidade (**Privacy by Design**) são pilares inegociáveis 
 - **Isolamento de Componentes:** broadcasts internos registrados com `ContextCompat.RECEIVER_NOT_EXPORTED` e campo de contexto pessoal marcado com `importantForAutofill="no"`.
 - **Permissão `ACCESS_NETWORK_STATE`:** usada exclusivamente para verificar se o dispositivo está em Wi-Fi ilimitado ou dados móveis antes de baixar modelos (acionando confirmação dupla 2x e opção *Aguardar Wi-Fi*).
 - **Zero telemetria e zero envio de áudio:** o microfone é processado exclusivamente em memória RAM local e descartado após a transcrição.
-- **Verificação Contínua (DevSecOps):** CodeQL SAST (`java-kotlin`), Android CI com `lintDebug` e guardrails automáticos de manifesto, Dependabot Alerts/Updates e Secret Scanning ativos na aba **Security**.
+- **Banco Adaptativo Local Criptografável:** o banco SQLite `canarinho_adaptive_ml.db` guarda apenas padrões de texto e métricas numéricas (nunca áudio), fica excluído de backups em nuvem (`allowBackup="false"`), pode ser desligado ou limpo a qualquer momento, e exportações `.canarinhodb` usam **AES-256-GCM + PBKDF2-HMAC-SHA256 (100.000 iterações)** com *salt* e IV aleatórios.
+- **Verificação Contínua (DevSecOps):** CodeQL SAST (`java-kotlin`), Android CI com **23 testes unitários/integrados**, `lintDebug` (0 erros) e guardrails automáticos de manifesto, Dependabot Alerts/Updates e Secret Scanning ativos na aba **Security**.
 - **Assinatura de Release verificável (`v2`/`v3`):** todos os APKs oficiais são publicados apenas na aba [Releases](https://github.com/paulohcprado/canarinho/releases) deste repositório.
 
 ---
@@ -56,8 +57,8 @@ Security and **Privacy by Design** are non-negotiable foundations of **Canarinho
 
 | Version | Security Support |
 |---|---|
-| `0.11-alpha` (`main` branch) | ✅ Supported |
-| Older versions | ❌ Not supported |
+| `0.12-alpha` (`main` branch) | ✅ Supported |
+| `0.11-alpha` and older | ❌ Not supported |
 
 ### Reporting a Vulnerability
 
@@ -83,5 +84,6 @@ Security and **Privacy by Design** are non-negotiable foundations of **Canarinho
 - **Component Isolation:** internal broadcasts registered with `ContextCompat.RECEIVER_NOT_EXPORTED`, and personal vocabulary field protected with `importantForAutofill="no"`.
 - **`ACCESS_NETWORK_STATE` Scope:** used strictly to detect unmetered Wi-Fi vs. cellular/metered networks before downloading models (powering the 2-step mobile data confirmation and Wait-for-Wi-Fi queue).
 - **Zero telemetry & zero cloud audio:** microphone audio is processed strictly in volatile local RAM and discarded immediately after transcription.
-- **Continuous DevSecOps:** CodeQL SAST (`java-kotlin`), Android CI (`lintDebug` + automated manifest privacy guardrails), Dependabot Alerts/Updates, and Secret Scanning enabled in GitHub **Security**.
+- **Encrypted Local Adaptive DB Backups:** the local SQLite database `canarinho_adaptive_ml.db` stores only compact text patterns and numeric performance metrics (never audio), is excluded from Android cloud backups (`allowBackup="false"`), can be toggled off or wiped anytime, and `.canarinhodb` exports use authenticated **AES-256-GCM + PBKDF2-HMAC-SHA256 (100,000 iterations)** with random salt and IV.
+- **Continuous DevSecOps:** CodeQL SAST (`java-kotlin`), Android CI (**23 unit/integration tests** + 0-error `lintDebug` + automated manifest privacy guardrails), Dependabot Alerts/Updates, and Secret Scanning enabled in GitHub **Security**.
 - **Verifiable Release Signatures (`v2`/`v3`):** official APKs are distributed exclusively via this repository's [Releases](https://github.com/paulohcprado/canarinho/releases).

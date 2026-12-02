@@ -112,13 +112,42 @@
     <string name="download_refiner_error">Erro ao baixar corretor IA: %1$s.</string>
     <string name="hint_custom_context">Contexto / termos pessoais (ex.: termos técnicos, nomes próprios, siglas do trabalho, projetos)</string>
 
-    <string name="section_dictation_language">4. Idioma do Ditado e do App</string>
+    <string name="section_adaptive_ml">4. Aceleração por Aprendizado Local (ML)</string>
+    <string name="switch_adaptive_ml_label">Aprender padrões locais para acelerar transcrições</string>
+    <string name="adaptive_ml_desc" formatted="false">Aprende vocabulário, correções frequentes e threads ideais do seu chip localmente em SQLite (100% offline). Poda automaticamente itens antigos/raros para respeitar o limite abaixo.</string>
+    <string name="adaptive_ml_max_size_label">Tamanho máximo do banco local:</string>
+    <string name="adaptive_ml_size_option">%1$d MB</string>
+    <string name="adaptive_ml_size_option_rec">%1$d MB (Recomendado)</string>
+    <string name="adaptive_ml_stats_active">Base local: %1$s / %2$d MB • %3$d padrões • %4$d palavras • %5$d atalhos (~%6$ds economizados)</string>
+    <string name="adaptive_ml_stats_off">Aprendizado adaptativo desligado • Base salva: %1$s (%2$d padrões)</string>
+    <string name="btn_adaptive_export">Exportar (Senha)</string>
+    <string name="btn_adaptive_import">Importar (Senha)</string>
+    <string name="btn_adaptive_clear">Limpar Base Local</string>
+    <string name="adaptive_dialog_export_title">🔒 Exportar Base Criptografada</string>
+    <string name="adaptive_dialog_export_msg">Defina uma senha (mínimo 4 caracteres) para proteger o arquivo com criptografia AES-256-GCM:</string>
+    <string name="adaptive_dialog_import_title">🔓 Importar Base Criptografada</string>
+    <string name="adaptive_dialog_import_msg">Digite a senha usada ao exportar o arquivo .canarinhodb:</string>
+    <string name="adaptive_password_hint">Senha (mín. 4 caracteres)</string>
+    <string name="adaptive_password_confirm_hint">Confirmar senha</string>
+    <string name="adaptive_dialog_confirm">Continuar</string>
+    <string name="adaptive_err_password_short">A senha precisa ter pelo menos 4 caracteres.</string>
+    <string name="adaptive_err_password_mismatch">As senhas não coincidem.</string>
+    <string name="adaptive_toast_export_ok">Base criptografada exportada com sucesso!</string>
+    <string name="adaptive_toast_export_err">Erro ao exportar base: %1$s</string>
+    <string name="adaptive_toast_import_ok">Importado: %1$d padrões, %2$d palavras e %3$d perfis!</string>
+    <string name="adaptive_toast_import_wrong_pw">Senha incorreta ou arquivo corrompido.</string>
+    <string name="adaptive_dialog_clear_title">Limpar base de aprendizado?</string>
+    <string name="adaptive_dialog_clear_msg">Isso apagará todos os padrões e métricas locais aprendidas. Você pode exportar uma cópia criptografada antes.</string>
+    <string name="adaptive_btn_clear_confirm">Limpar agora</string>
+    <string name="adaptive_toast_cleared">Base local de aprendizado limpa!</string>
+
+    <string name="section_dictation_language">5. Idioma do Ditado e do App</string>
     <string name="dictation_lang_pt">Português (Rápido / Fixo)</string>
     <string name="dictation_lang_en">Inglês / English (Rápido / Fixo)</string>
     <string name="dictation_lang_es">Espanhol / Español (Rápido / Fixo)</string>
     <string name="dictation_lang_auto">Automático (Detecta idioma falado)</string>
 
-    <string name="section_pill_appearance">5. Aparência do Botão Flutuante</string>
+    <string name="section_pill_appearance">6. Aparência do Botão Flutuante</string>
     <string name="label_pill_size">Tamanho do botão: %1$d dp</string>
     <string name="label_pill_alpha">Opacidade: %1$d%%</string>
 

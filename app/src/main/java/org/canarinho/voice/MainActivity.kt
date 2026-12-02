@@ -14,12 +14,14 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -28,6 +30,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -39,6 +42,8 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 import org.canarinho.voice.ai.CanarinhoEngineManager
 import org.canarinho.voice.ai.TextRefinerEngine
 import org.canarinho.voice.ai.WhisperEngine
+import org.canarinho.voice.ml.AdaptiveAccelerator
+import org.canarinho.voice.ml.AdaptiveCrypto
 import org.canarinho.voice.service.FloatingPillService
 import org.canarinho.voice.util.AppLocaleManager
 import org.canarinho.voice.util.HardwareProfiler
@@ -63,6 +68,24 @@ class MainActivity : AppCompatActivity() {
     private var pendingStartPill = false
     private var updatingSwitchProgrammatically = false
     private var wifiCallback: ConnectivityManager.NetworkCallback? = null
+    private var pendingExportPassword: String? = null
+
+    private val exportDbLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val password = pendingExportPassword
+        pendingExportPassword = null
+        if (uri == null || password.isNullOrEmpty()) return@registerForActivityResult
+        performEncryptedExport(uri, password)
+    }
+
+    private val importDbLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            showImportPasswordDialog(uri)
+        }
+    }
 
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var scrollHome: ScrollView
@@ -79,6 +102,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchFloatingPill: SwitchMaterial
     private lateinit var switchAutoStartBoot: SwitchMaterial
     private lateinit var switchAiRefiner: SwitchMaterial
+    private lateinit var switchAdaptiveMl: SwitchMaterial
+    private lateinit var txtAdaptiveStats: TextView
+    private lateinit var spinnerAdaptiveMaxMb: Spinner
     private lateinit var txtPillStatus: TextView
     private lateinit var txtHomeSummary: TextView
     private lateinit var txtLastTranscriptHeader: TextView
@@ -114,7 +140,10 @@ class MainActivity : AppCompatActivity() {
                     refreshPillSwitchUi()
                     refreshHomeSummary()
                 }
-                CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED -> refreshLastTranscriptUi()
+                CanarinhoEngineManager.ACTION_LAST_TRANSCRIPT_UPDATED -> {
+                    refreshLastTranscriptUi()
+                    refreshAdaptiveStatsUi()
+                }
             }
         }
     }
@@ -380,6 +409,59 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshRefinerStatus()
+
+        // Aceleração por Aprendizado Local (ML Adaptativo)
+        switchAdaptiveMl = findViewById(R.id.switch_adaptive_ml)
+        txtAdaptiveStats = findViewById(R.id.txt_adaptive_stats)
+        spinnerAdaptiveMaxMb = findViewById(R.id.spinner_adaptive_max_mb)
+
+        switchAdaptiveMl.isChecked = AdaptiveAccelerator.isEnabled(this)
+        switchAdaptiveMl.setOnCheckedChangeListener { _, isChecked ->
+            AdaptiveAccelerator.setEnabled(this, isChecked)
+            refreshAdaptiveStatsUi()
+            sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+        }
+
+        val maxMbOptions = AdaptiveAccelerator.ALLOWED_MAX_MB_OPTIONS
+        val maxMbLabels = maxMbOptions.map { mb ->
+            if (mb == AdaptiveAccelerator.DEFAULT_MAX_DB_MB) {
+                getString(R.string.adaptive_ml_size_option_rec, mb)
+            } else {
+                getString(R.string.adaptive_ml_size_option, mb)
+            }
+        }
+        spinnerAdaptiveMaxMb.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            maxMbLabels
+        )
+        val savedMaxMb = AdaptiveAccelerator.getMaxDbMb(this)
+        val initialMaxIdx = maxMbOptions.indexOf(savedMaxMb).coerceAtLeast(0)
+        spinnerAdaptiveMaxMb.setSelection(initialMaxIdx, false)
+        spinnerAdaptiveMaxMb.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val chosenMb = maxMbOptions[position]
+                if (AdaptiveAccelerator.getMaxDbMb(this@MainActivity) != chosenMb) {
+                    uiScope.launch(Dispatchers.IO) {
+                        AdaptiveAccelerator.setMaxDbMb(this@MainActivity, chosenMb)
+                        withContext(Dispatchers.Main) { refreshAdaptiveStatsUi() }
+                    }
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        findViewById<Button>(R.id.btn_adaptive_export).setOnClickListener {
+            showExportPasswordDialog()
+        }
+        findViewById<Button>(R.id.btn_adaptive_import).setOnClickListener {
+            importDbLauncher.launch(arrayOf("*/*"))
+        }
+        findViewById<Button>(R.id.btn_adaptive_clear).setOnClickListener {
+            showClearAdaptiveDbDialog()
+        }
+        refreshAdaptiveStatsUi()
 
         // Idioma do ditado
         spinnerLang = findViewById(R.id.spinner_language)
@@ -771,6 +853,193 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshAdaptiveStatsUi() {
+        if (!::txtAdaptiveStats.isInitialized) return
+        val prefs = getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        val model = prefs.getString("model_type", CanarinhoEngineManager.MODEL_TURBO)
+            ?: CanarinhoEngineManager.MODEL_TURBO
+        val lang = prefs.getString("language_code", "pt") ?: "pt"
+
+        uiScope.launch(Dispatchers.IO) {
+            val stats = AdaptiveAccelerator.getUiStats(this@MainActivity, model, lang)
+            val sizeLabel = if (stats.dbSizeBytes >= 1024L * 1024L) {
+                String.format(java.util.Locale.getDefault(), "%.2f MB", stats.dbSizeBytes / (1024f * 1024f))
+            } else {
+                String.format(java.util.Locale.getDefault(), "%.1f KB", stats.dbSizeBytes / 1024f)
+            }
+            val savedSec = (stats.totalMsSaved / 1000L).toInt()
+            withContext(Dispatchers.Main) {
+                txtAdaptiveStats.text = if (stats.enabled) {
+                    getString(
+                        R.string.adaptive_ml_stats_active,
+                        sizeLabel,
+                        stats.maxDbMb,
+                        stats.learnedPatterns,
+                        stats.learnedWords,
+                        stats.llmSkips,
+                        savedSec
+                    )
+                } else {
+                    getString(
+                        R.string.adaptive_ml_stats_off,
+                        sizeLabel,
+                        stats.learnedPatterns
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showExportPasswordDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 20, 48, 8)
+        }
+        val inputPw = EditText(this).apply {
+            hint = getString(R.string.adaptive_password_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        val inputConfirm = EditText(this).apply {
+            hint = getString(R.string.adaptive_password_confirm_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        container.addView(inputPw)
+        container.addView(inputConfirm)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.adaptive_dialog_export_title))
+            .setMessage(getString(R.string.adaptive_dialog_export_msg))
+            .setView(container)
+            .setPositiveButton(getString(R.string.adaptive_dialog_confirm)) { _, _ ->
+                val pw = inputPw.text?.toString() ?: ""
+                val confirm = inputConfirm.text?.toString() ?: ""
+                when {
+                    pw.length < AdaptiveCrypto.MIN_PASSWORD_LENGTH -> {
+                        Toast.makeText(this, getString(R.string.adaptive_err_password_short), Toast.LENGTH_SHORT).show()
+                    }
+                    pw != confirm -> {
+                        Toast.makeText(this, getString(R.string.adaptive_err_password_mismatch), Toast.LENGTH_SHORT).show()
+                    }
+                    else -> {
+                        pendingExportPassword = pw
+                        exportDbLauncher.launch("canarinho-ml-backup.canarinhodb")
+                    }
+                }
+            }
+            .setNegativeButton(getString(R.string.lang_cancel), null)
+            .show()
+    }
+
+    private fun performEncryptedExport(uri: Uri, password: String) {
+        uiScope.launch(Dispatchers.IO) {
+            try {
+                val encrypted = AdaptiveAccelerator.exportEncryptedBackup(this@MainActivity, password)
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(encrypted)
+                    out.flush()
+                } ?: throw IOException("OutputStream unavailable")
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.adaptive_toast_export_ok),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.adaptive_toast_export_err, e.message ?: ""),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun showImportPasswordDialog(uri: Uri) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 20, 48, 8)
+        }
+        val inputPw = EditText(this).apply {
+            hint = getString(R.string.adaptive_password_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        container.addView(inputPw)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.adaptive_dialog_import_title))
+            .setMessage(getString(R.string.adaptive_dialog_import_msg))
+            .setView(container)
+            .setPositiveButton(getString(R.string.adaptive_dialog_confirm)) { _, _ ->
+                val pw = inputPw.text?.toString() ?: ""
+                if (pw.isEmpty()) {
+                    Toast.makeText(this, getString(R.string.adaptive_err_password_short), Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                performEncryptedImport(uri, pw)
+            }
+            .setNegativeButton(getString(R.string.lang_cancel), null)
+            .show()
+    }
+
+    private fun performEncryptedImport(uri: Uri, password: String) {
+        uiScope.launch(Dispatchers.IO) {
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IOException("InputStream unavailable")
+                val summary = AdaptiveAccelerator.importEncryptedBackup(this@MainActivity, bytes, password)
+                withContext(Dispatchers.Main) {
+                    refreshAdaptiveStatsUi()
+                    sendBroadcast(Intent(CanarinhoEngineManager.ACTION_RELOAD_ENGINE).setPackage(packageName))
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(
+                            R.string.adaptive_toast_import_ok,
+                            summary.correctionsImported,
+                            summary.vocabularyImported,
+                            summary.profilesImported
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.adaptive_toast_import_wrong_pw),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun showClearAdaptiveDbDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.adaptive_dialog_clear_title))
+            .setMessage(getString(R.string.adaptive_dialog_clear_msg))
+            .setPositiveButton(getString(R.string.adaptive_btn_clear_confirm)) { _, _ ->
+                uiScope.launch(Dispatchers.IO) {
+                    AdaptiveAccelerator.clearLocalDatabase(this@MainActivity)
+                    withContext(Dispatchers.Main) {
+                        refreshAdaptiveStatsUi()
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.adaptive_toast_cleared),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            .setNegativeButton(getString(R.string.lang_cancel), null)
+            .show()
+    }
+
     // ==================== NAVEGAÇÃO & UI ====================
 
     private fun showTab(itemId: Int) {
@@ -793,6 +1062,7 @@ class MainActivity : AppCompatActivity() {
         refreshPermissionStatus()
         refreshModelStatus()
         refreshRefinerStatus()
+        refreshAdaptiveStatsUi()
         refreshLastTranscriptUi()
         refreshHomeSummary()
         refreshWifiQueueUi()
