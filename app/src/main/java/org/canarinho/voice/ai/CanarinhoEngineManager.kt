@@ -24,6 +24,18 @@ object CanarinhoEngineManager {
     const val KEY_REFINER_VARIANT = "refiner_variant"
     const val KEY_CUSTOM_CONTEXT = "custom_context"
     const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
+    const val KEY_SCREEN_READER_ENABLED = "screen_reader_enabled"
+
+    fun isScreenReaderEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SCREEN_READER_ENABLED, false)
+
+    fun setScreenReaderEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SCREEN_READER_ENABLED, enabled)
+            .apply()
+    }
 
     const val MODEL_SMALL = "small"
     const val MODEL_TURBO = "turbo"

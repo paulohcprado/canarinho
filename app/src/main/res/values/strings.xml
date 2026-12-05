@@ -261,9 +261,24 @@
     <string name="reader_btn_pause">⏸ Pausar</string>
     <string name="reader_btn_play">▶ Ler</string>
     <string name="reader_btn_next_screen">+ Próx. tela</string>
+    <string name="reader_btn_voice_default">🗣️ Voz</string>
+    <string name="reader_btn_voice_num">🗣️ V%1$d</string>
+    <string name="reader_toast_voice_switched">Voz offline %1$d de %2$d selecionada</string>
+    <string name="reader_toast_single_voice">Apenas 1 voz offline instalada neste idioma.</string>
     <string name="reader_toast_permission_denied">Captura cancelada pelo usuário.</string>
     <string name="reader_toast_capture_failed">Não foi possível capturar a tela (apps protegidos bloqueiam captura).</string>
     <string name="reader_toast_no_text">Nenhum texto legível encontrado.</string>
     <string name="reader_toast_continuation_added">Continuação adicionada à fila de leitura!</string>
-    <string name="reader_toast_continuation_duplicate">Esse trecho já foi lido. Role um pouco mais para continuar.</string>
+    <string name="reader_toast_continuation_duplicate">Mesmo trecho na tela. Role a página para baixo e toque novamente em + Próx. tela.</string>
+    <string name="reader_btn_auto_on">🔄 Auto: ON</string>
+    <string name="reader_btn_auto_off">🔄 Auto: OFF</string>
+    <string name="reader_toast_auto_on">Auto-leitura ao rolar ativada! Role a tela para baixo e o Canarinho lê automaticamente.</string>
+    <string name="reader_toast_auto_off">Auto-leitura ao rolar desativada. Use + Próx. tela quando quiser continuar.</string>
+
+    <!-- Seção Leitor de Tela na aba Modelos -->
+    <string name="section_screen_reader">Leitor de Tela Offline (Opcional)</string>
+    <string name="switch_screen_reader_label">Ativar leitura de tela ao segurar a pílula</string>
+    <string name="screen_reader_desc" formatted="false">Extrai texto da tela 100% offline (OCR local + voz offline) sem AccessibilityService (compatível com apps de banco). Para fechar a pílula a qualquer momento, arraste até o botão ✕ na parte inferior.</string>
+    <string name="screen_reader_status_on">✅ Ativado • Segure a pílula parada para ler a tela; arraste até o ✕ embaixo para fechar.</string>
+    <string name="screen_reader_status_off">⏸ Desativado • Segure ou arraste a pílula até o ✕ embaixo para fechar.</string>
 </resources>

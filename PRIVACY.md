@@ -39,7 +39,7 @@ Não somos contra a Inteligência Artificial — nós mesmos utilizamos modelos 
 - **O que NUNCA grava:** nenhum arquivo de áudio, gravação de voz, senha, identificador de conta ou telemetria externa.
 - **Controle total do usuário:** possui chave **Liga/Desliga**, **limite máximo configurável** (`2 MB` a `50 MB`) com poda automática LFU + decaimento temporal + `VACUUM`, botão **Limpar Base Local** e exclusão obrigatória de backups em nuvem (`allowBackup="false"`, `data_extraction_rules.xml`).
 - **Backup criptografado sob demanda (`.canarinhodb`):** usa **AES-256-GCM + PBKDF2-HMAC-SHA256 (100.000 iterações)** com senha definida por você e *salt*/IV aleatórios via Storage Access Framework (zero permissão de armazenamento).
-- **Verificação automatizada:** 28 **testes unitários e integrados** (incluindo SQLite real via Robolectric e deduplicação de leitura de tela) validam a criptografia, a poda sob limite, o botão liga/desliga e os guardrails de privacidade em todo Pull Request no GitHub Actions.
+- **Verificação automatizada:** 31 **testes unitários e integrados** (incluindo SQLite real via Robolectric, deduplicação, *reflow* de parágrafos e detecção de rolagem do leitor de tela) validam a criptografia, a poda sob limite, o botão liga/desliga e os guardrails de privacidade em todo Pull Request no GitHub Actions.
 
 ### Permissões do Android e finalidade exata
 
@@ -85,7 +85,7 @@ Canarinho was born from refusing to pay monthly subscriptions for apps that cons
 - **What is NEVER stored:** zero audio files, zero voice recordings, zero credentials, and zero telemetry.
 - **Full user control:** dedicated **ON/OFF toggle**, configurable **max DB size** (`2 MB` – `50 MB`) with automatic LFU + time-decay pruning + `VACUUM`, **Clear Local Database** button, and mandatory exclusion from cloud backups (`allowBackup="false"`, `data_extraction_rules.xml`).
 - **On-demand encrypted backup (`.canarinhodb`):** authenticated **AES-256-GCM + PBKDF2-HMAC-SHA256 (100,000 iterations)** with random salt/IV via Android SAF (zero storage permissions).
-- **Automated verification:** 28 **unit and integration tests** (including real SQLite via Robolectric and scroll-overlap deduplication) continuously verify encryption, bounded LFU pruning, ON/OFF isolation, and manifest privacy guardrails on every Pull Request in GitHub Actions.
+- **Automated verification:** 31 **unit and integration tests** (including real SQLite via Robolectric, scroll-overlap deduplication, OCR paragraph reflow, and scroll-change detection) continuously verify encryption, bounded LFU pruning, ON/OFF isolation, and manifest privacy guardrails on every Pull Request in GitHub Actions.
 
 ### Android Permissions Explained
 

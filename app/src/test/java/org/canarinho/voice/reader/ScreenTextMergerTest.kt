@@ -1,6 +1,7 @@
 package org.canarinho.voice.reader
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,5 +79,46 @@ class ScreenTextMergerTest {
         for (chunk in chunks) {
             assertTrue("Chunk exceeded maxChars: ${chunk.length}", chunk.length <= 120)
         }
+    }
+
+    @Test
+    fun reflowOcrParagraphs_joinsMidSentenceLineWrapsAndFixesHyphenation() {
+        val ocrRaw = """
+            O Canarinho é um aplica-
+            tivo 100% offline criado
+            para proteger sua privacidade.
+
+            • Primeiro item da lista
+            • Segundo item da lista
+        """.trimIndent()
+
+        val reflowed = ScreenTextMerger.reflowOcrParagraphs(ocrRaw)
+        assertEquals(
+            "O Canarinho é um aplicativo 100% offline criado para proteger sua privacidade.\n• Primeiro item da lista\n• Segundo item da lista",
+            reflowed
+        )
+    }
+
+    @Test
+    fun splitIntoTtsChunks_keepsWrappedSentenceTogetherForNaturalProsody() {
+        val wrapped = "Esta é uma frase única\nque o OCR quebrou\nem três linhas visuais."
+        val chunks = ScreenTextMerger.splitIntoTtsChunks(wrapped, maxChars = 260)
+        assertEquals(1, chunks.size)
+        assertEquals("Esta é uma frase única que o OCR quebrou em três linhas visuais.", chunks[0])
+    }
+
+    @Test
+    fun hasSignificantVisualChange_ignoresTinyNoiseAndDetectsScroll() {
+        val base = IntArray(64) { 120 }
+        val tinyBlink = base.copyOf().apply {
+            this[0] = 200
+            this[1] = 200
+        }
+        assertFalse(ScreenReaderService.hasSignificantVisualChange(base, tinyBlink))
+
+        val scrolled = base.copyOf().apply {
+            for (i in 0 until 12) this[i] = 40
+        }
+        assertTrue(ScreenReaderService.hasSignificantVisualChange(base, scrolled))
     }
 }

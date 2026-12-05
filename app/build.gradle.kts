@@ -21,7 +21,7 @@ android {
         applicationId = "org.canarinho.voice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
+        versionCode = 12
         versionName = "0.13-alpha"
         ndk {
             abiFilters += listOf("arm64-v8a")
