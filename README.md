@@ -6,7 +6,7 @@
 [![Languages](https://img.shields.io/badge/Languages-PT%20%7C%20EN%20%7C%20ES-2196F3)](https://github.com/paulohcprado/canarinho)
 [![Privacy by Design](https://img.shields.io/badge/Culture-Privacy%20by%20Design-00C853)](./PRIVACY.md)
 [![Security Policy](https://img.shields.io/badge/Security-SECURITY.md-1E88E5)](./SECURITY.md)
-[![Pre-release](https://img.shields.io/badge/Pre--release-v0.12--alpha-FFD600)](https://github.com/paulohcprado/canarinho/releases)
+[![Pre-release](https://img.shields.io/badge/Pre--release-v0.13--alpha-FFD600)](https://github.com/paulohcprado/canarinho/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
 [🇧🇷 Português](#-português) | [🇺🇸 English](#-english) | [🔒 Privacy by Design](./PRIVACY.md) | [🛡️ Segurança / Security](./SECURITY.md) | [📖 Wiki](https://github.com/paulohcprado/canarinho/wiki) | [🤝 Contribuir / Contribute](./CONTRIBUTING.md) | [📜 Código de Conduta](./CODE_OF_CONDUCT.md) | [📝 Changelog](./CHANGELOG.md)
@@ -19,7 +19,7 @@
 
 **Canarinho** (`org.canarinho.voice`) é um aplicativo de produtividade e ditado por voz **100% local, offline, multilíngue (PT-BR, EN, ES), gratuito e de código aberto** para Android, projetado desde a sua fundação sob os pilares de **Privacy by Design**. Utiliza modelos abertos **Whisper (INT8)** via **Sherpa-ONNX** e um **Corretor Contextual Offline (Qwen 2.5 via MediaPipe LiteRT)** rodando integralmente no seu aparelho.
 
-> **Status atual: `v0.12-alpha` (Pré-lançamento / Alpha)**
+> **Status atual: `v0.13-alpha` (Pré-lançamento / Alpha)**
 
 ### 🔒 Nossa Cultura e Vanguarda: *Privacy by Design*
 
@@ -47,16 +47,21 @@ Inspirado pela cultura do **software aberto**, do **Linux** e pela **[Licença M
 3. **IA a favor das pessoas:** alto desempenho local sem abrir mão da soberania sobre seus próprios dados.
 4. **Comunidade aberta:** qualquer pessoa pode usar, traduzir, melhorar e contribuir pelos nossos canais no GitHub ([Issues](https://github.com/paulohcprado/canarinho/issues), [Pull Requests](https://github.com/paulohcprado/canarinho/pulls), [CONTRIBUTING.md](./CONTRIBUTING.md) e [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)).
 
-### ✨ Principais Funcionalidades (`v0.12-alpha`)
+### ✨ Principais Funcionalidades (`v0.13-alpha`)
 
+- **🔊 Leitor de Tela 100% Offline (OCR + Voz + Rolagem Assistida) — *Zero Acessibilidade* (`v0.13-alpha`):**
+  - **Segurar a Pílula (~0,7 s) → Selecionar Área ou Tela Inteira:** captura 1 único frame estritamente em **RAM** via `MediaProjection` (nunca salva print em disco e respeita automaticamente `FLAG_SECURE` de apps bancários), extrai o texto **100% offline** (ML Kit bundled) e lê em voz alta com o TTS nativo do Android (**PT-BR, EN, ES**).
+  - **Mini-Player Flutuante com `+ Próx. tela`:** controles de **Play/Pausar**, **velocidade (`1.0x` a `2.0x`)**, **Copiar** e **`+ Próx. tela`** — role a página manualmente e toque para emendar o próximo trecho com **remoção automática de linhas repetidas** (`ScreenTextMerger`).
+  - **Menu de Seleção de Texto (`Ouvir no Canarinho`) & Compartilhar Prints Longos:** aparece direto no menu `PROCESS_TEXT` e no **Compartilhar** (`text/plain` e `image/*`), fatiando automaticamente *scrolling screenshots* compridos no OCR sem perder nitidez.
+  - **Ocultar Pílula Intuitivo:** arraste a pílula até o alvo **`✕`** na base da tela (além da notificação e das Configurações Rápidas).
 - **⚡ Aceleração por Machine Learning Adaptativo Local (`v0.12-alpha`):**
   - **Atalho rápido de correções aprendidas (`< 2 ms`):** banco SQLite local (`canarinho_adaptive_ml.db`) armazena padrões de correção, substituições fonéticas e vocabulário pessoal frequente, evitando acionar o LLM Qwen 2.5 em falas conhecidas/limpas (economia típica de **1,5 s a 5 s** por ditado).
   - **Otimização automática de threads (Multi-Armed Bandit / UCB1):** descobre e fixa a quantidade de threads CPU mais rápida para a topologia ARM *big.LITTLE* do seu aparelho com base no RTF real observado.
   - **Compressão inteligente de pausas longas:** encurta silêncios mortos (`> 1 s`) no meio de gravações longas para acelerar o Whisper sem cortar sílabas.
   - **Controle de crescimento + Priorização LFU com Decaimento Temporal:** botão **Liga/Desliga**, limite máximo configurável (**2 MB, 5 MB, 10 MB, 25 MB ou 50 MB**), poda automática + `VACUUM` preservando sempre o que você mais usa.
   - **Exportação e Importação Criptografada por Senha (`.canarinhodb`):** proteção **AES-256-GCM + PBKDF2-HMAC-SHA256 (100.000 iterações)** via Storage Access Framework (**zero permissão de armazenamento**).
-- **🧪 Testes Unitários e Integrados Automatizados (23 testes no CI):**
-  - **Testes Unitários:** criptografia AES-256-GCM (`AdaptiveCryptoTest`), scoring LFU + UCB1 Bandit + classificador fast-path (`AdaptiveScoringTest`), trava matemática de fidelidade e prompts PT/EN/ES (`TextRefinerEngineTest`), chunking e compressão de silêncio (`WhisperAudioPipelineTest`).
+- **🧪 Testes Unitários e Integrados Automatizados (28 testes no CI):**
+  - **Testes Unitários:** criptografia AES-256-GCM (`AdaptiveCryptoTest`), scoring LFU + UCB1 Bandit + fast-path (`AdaptiveScoringTest`), trava matemática de fidelidade e prompts PT/EN/ES (`TextRefinerEngineTest`), chunking e compressão de silêncio (`WhisperAudioPipelineTest`) e deduplicação de rolagem / fatiamento TTS (`ScreenTextMergerTest`).
   - **Testes Integrados (Robolectric + SQLite real):** ciclo completo de aprendizado até fast-path, poda sob limite máximo preservando itens mais usados, chave liga/desliga e ciclo completo exportar → apagar → importar com senha válida/inválida (`AdaptiveLearningIntegrationTest`).
 - **Multi-idioma nativo (`🇧🇷 Português`, `🇺🇸 English`, `🇪🇸 Español`):**
   - Seletor de idioma logo no **primeiro uso**, alinhando interface e idioma inicial de ditado.
@@ -87,9 +92,9 @@ Inspirado pela cultura do **software aberto**, do **Linux** e pela **[Licença M
 | **Divulgação Responsável** | [SECURITY.md](./SECURITY.md) + **Private Vulnerability Reporting** | Canal privado oficial na aba Security do GitHub |
 | **Governança Open-Source** | [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md), [CONTRIBUTING.md](./CONTRIBUTING.md), YAML Issue Forms, PR Template, `.editorconfig` | Padrão de comunidades abertas de alta confiabilidade |
 
-### 📲 Instalação (`v0.12-alpha`)
+### 📲 Instalação (`v0.13-alpha`)
 
-1. Baixe **`Canarinho-v0.12-alpha-arm64.apk`** na aba **[Releases](https://github.com/paulohcprado/canarinho/releases)**.
+1. Baixe **`Canarinho-v0.13-alpha-arm64.apk`** na aba **[Releases](https://github.com/paulohcprado/canarinho/releases)**.
 2. Instale no seu aparelho Android (`arm64-v8a`, Android 8.0+).
 3. Escolha seu idioma (**Português**, **English** ou **Español**) na tela de boas-vindas.
 4. Na aba **Modelos**, conceda apenas **Microfone** e **Sobreposição**, baixe o **Whisper Turbo INT8** (com proteção automática de Wi-Fi/dados móveis), ajuste se desejar o **Aprendizado Adaptativo Local (ML)** e ative o **Botão Flutuante** na aba **Início**.
@@ -114,7 +119,8 @@ Todo o código do **Canarinho** é aberto em Kotlin na branch `main`:
 - **ML Adaptativo Local & Criptografia:** [`AdaptiveAccelerator.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveAccelerator.kt), [`AdaptiveLearningDb.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveLearningDb.kt), [`AdaptiveScoring.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveScoring.kt), [`AdaptiveCrypto.kt`](./app/src/main/java/org/canarinho/voice/ml/AdaptiveCrypto.kt)
 - **Serviços & Áudio:** [`FloatingPillService.kt`](./app/src/main/java/org/canarinho/voice/service/FloatingPillService.kt), [`CanarinhoInputMethodService.kt`](./app/src/main/java/org/canarinho/voice/service/CanarinhoInputMethodService.kt), [`CanarinhoTileService.kt`](./app/src/main/java/org/canarinho/voice/service/CanarinhoTileService.kt), [`BootReceiver.kt`](./app/src/main/java/org/canarinho/voice/service/BootReceiver.kt), [`PcmAudioRecorder.kt`](./app/src/main/java/org/canarinho/voice/audio/PcmAudioRecorder.kt)
 - **Segurança & Configuração Android:** [`AndroidManifest.xml`](./app/src/main/AndroidManifest.xml), [`network_security_config.xml`](./app/src/main/res/xml/network_security_config.xml), [`data_extraction_rules.xml`](./app/src/main/res/xml/data_extraction_rules.xml)
-- **Testes Unitários & Integrados (23 testes):** [`app/src/test/java/org/canarinho/voice/`](./app/src/test/java/org/canarinho/voice/)
+- **Leitor de Tela Offline (OCR + TTS):** [`app/src/main/java/org/canarinho/voice/reader/`](./app/src/main/java/org/canarinho/voice/reader/) (`ScreenReaderService.kt`, `ScreenOcrEngine.kt`, `ScreenTextMerger.kt`, `OfflineTtsReader.kt`, `RegionSelectActivity.kt`, `ReadAloudReceiverActivity.kt`)
+- **Testes Unitários & Integrados (28 testes):** [`app/src/test/java/org/canarinho/voice/`](./app/src/test/java/org/canarinho/voice/)
 - **Bibliotecas Nativas (`jniLibs`):** os binários `arm64-v8a` em [`app/src/main/jniLibs/arm64-v8a/`](./app/src/main/jniLibs/arm64-v8a/) são compilações oficiais dos projetos open-source [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) e [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 
 ---
@@ -125,7 +131,7 @@ Todo o código do **Canarinho** é aberto em Kotlin na branch `main`:
 
 **Canarinho** (`org.canarinho.voice`) is a **100% local, offline, multilingual (PT-BR, EN, ES), free, and open-source** voice-to-text productivity app for Android, engineered from day one around **Privacy by Design**. It runs open **Whisper (INT8)** models via **Sherpa-ONNX** and an optional on-device **Contextual AI Refiner (Qwen 2.5 via MediaPipe LiteRT)** completely on your phone.
 
-> **Current status: `v0.12-alpha` (Pre-release / Alpha)**
+> **Current status: `v0.13-alpha` (Pre-release / Alpha)**
 
 ### 🔒 Our Culture & Vanguard: *Privacy by Design*
 
@@ -153,16 +159,21 @@ Inspired by **open-source software**, **Linux**, and the **[MIT License](./LICEN
 3. **AI serving people:** powerful local AI under full user sovereignty.
 4. **Open community:** everyone is welcome to use, improve, translate, and contribute through our GitHub channels ([Issues](https://github.com/paulohcprado/canarinho/issues), [Pull Requests](https://github.com/paulohcprado/canarinho/pulls), [CONTRIBUTING.md](./CONTRIBUTING.md), and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)).
 
-### ✨ Key Features (`v0.12-alpha`)
+### ✨ Key Features (`v0.13-alpha`)
 
+- **🔊 100% Offline Screen Reader (OCR + TTS + Scroll Continuation) — *Zero Accessibility* (`v0.13-alpha`):**
+  - **Hold Pill (~0.7s) → Select Area or Full Screen:** grabs 1 volatile RAM-only frame via `MediaProjection` (never saves screenshots to disk and respects banking `FLAG_SECURE` automatically), runs bundled **100% offline OCR** (ML Kit), and speaks aloud using native offline Android TTS (**PT-BR, EN, ES**).
+  - **Floating Mini-Player with `+ Next screen`:** Play/Pause, speed (`1.0x–2.0x`), Copy, and **`+ Next screen`** to append scrolled content with automatic overlap deduplication (`ScreenTextMerger`).
+  - **System Text Menu (`Read with Canarinho`) & Long Scrolling Screenshots:** registers `PROCESS_TEXT` and `ACTION_SEND` (`text/plain` & `image/*`), automatically slicing tall scrolling screenshots for crisp offline OCR.
+  - **Drag-to-`✕` Pill Dismiss:** drag the floating pill onto the bottom `✕` zone (or use the notification / Quick Settings tile) to hide.
 - **⚡ On-Device Adaptive Machine Learning Acceleration (`v0.12-alpha`):**
   - **Learned Fast-Path Refiner (`< 2 ms`):** local SQLite database (`canarinho_adaptive_ml.db`) stores recurring corrections, phonetic substitutions, and frequent personal vocabulary — bypassing the heavy Qwen 2.5 LLM on known/clean speech (**1.5s–5s faster** per dictation).
   - **Automatic CPU Thread Optimization (UCB1 Multi-Armed Bandit):** learns the fastest CPU thread count for your phone's exact ARM *big.LITTLE* topology from real observed RTF.
   - **Long-Pause Silence Compression:** trims dead mid-utterance pauses (`> 1s`) down to `0.35s` so Whisper decodes faster without clipping speech.
   - **Bounded Storage + LFU Time-Decay Pruning:** dedicated **ON/OFF switch**, configurable **Max DB Size** (**2 MB, 5 MB, 10 MB, 25 MB, or 50 MB**), and automatic lowest-priority pruning + `VACUUM` so frequently used patterns stay prioritized forever.
   - **Password-Encrypted Export & Import (`.canarinhodb`):** authenticated **AES-256-GCM + PBKDF2-HMAC-SHA256 (100,000 iterations)** via Storage Access Framework (**zero storage permissions**).
-- **🧪 Automated Unit & Integration Tests (23 tests in CI):**
-  - **Unit tests:** `AdaptiveCryptoTest`, `AdaptiveScoringTest`, `TextRefinerEngineTest`, `WhisperAudioPipelineTest`.
+- **🧪 Automated Unit & Integration Tests (28 tests in CI):**
+  - **Unit tests:** `AdaptiveCryptoTest`, `AdaptiveScoringTest`, `TextRefinerEngineTest`, `WhisperAudioPipelineTest`, `ScreenTextMergerTest`.
   - **Integration tests (Robolectric + real SQLite):** `AdaptiveLearningIntegrationTest` validating end-to-end learning → fast-path speedup, LFU pruning under size caps, ON/OFF toggle, and encrypted export/import round-trip.
 - **Native Multi-Language Support (`🇧🇷 Português`, `🇺🇸 English`, `🇪🇸 Español`):**
   - First-launch language selector aligning both UI and default speech dictation language.
@@ -183,7 +194,7 @@ Inspired by **open-source software**, **Linux**, and the **[MIT License](./LICEN
 
 ### 📲 Installation, Testing & Building from Source
 
-1. Download **`Canarinho-v0.12-alpha-arm64.apk`** from **[Releases](https://github.com/paulohcprado/canarinho/releases)** (`arm64-v8a`, Android 8.0+).
+1. Download **`Canarinho-v0.13-alpha-arm64.apk`** from **[Releases](https://github.com/paulohcprado/canarinho/releases)** (`arm64-v8a`, Android 8.0+).
 2. Or test and build from source with JDK 17+ and Android SDK (`compileSdk 35`, `minSdk 26`) using the bundled **Gradle Wrapper (`./gradlew`)**:
 
 ```bash
@@ -201,5 +212,6 @@ All **Canarinho** application code is open-source Kotlin on `main`:
 - **Adaptive ML & AES-256-GCM Encryption:** [`app/src/main/java/org/canarinho/voice/ml/`](./app/src/main/java/org/canarinho/voice/ml/)
 - **Services & Audio Pipeline:** [`app/src/main/java/org/canarinho/voice/service/`](./app/src/main/java/org/canarinho/voice/service/) & [`PcmAudioRecorder.kt`](./app/src/main/java/org/canarinho/voice/audio/PcmAudioRecorder.kt)
 - **Android Security Manifest & Configs:** [`AndroidManifest.xml`](./app/src/main/AndroidManifest.xml), [`network_security_config.xml`](./app/src/main/res/xml/network_security_config.xml), [`data_extraction_rules.xml`](./app/src/main/res/xml/data_extraction_rules.xml)
-- **Unit & Integration Tests (23 tests):** [`app/src/test/java/org/canarinho/voice/`](./app/src/test/java/org/canarinho/voice/)
+- **Offline Screen Reader (OCR + TTS):** [`app/src/main/java/org/canarinho/voice/reader/`](./app/src/main/java/org/canarinho/voice/reader/)
+- **Unit & Integration Tests (28 tests):** [`app/src/test/java/org/canarinho/voice/`](./app/src/test/java/org/canarinho/voice/)
 - **Native Runtime Libraries:** prebuilt `arm64-v8a` `.so` libraries in [`app/src/main/jniLibs/arm64-v8a/`](./app/src/main/jniLibs/arm64-v8a/) come from upstream open-source [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).

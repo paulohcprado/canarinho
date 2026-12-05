@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -30,6 +32,46 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Solicitação pontual de consentimento MediaProjection (respeita FLAG_SECURE) -->
+        <activity
+            android:name=".reader.ScreenCapturePermissionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Canarinho.Translucent" />
+
+        <!-- Seletor de área retangular em memória RAM (nunca salva print em disco) -->
+        <activity
+            android:name=".reader.RegionSelectActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Canarinho.FullscreenOverlay" />
+
+        <!-- Recebe texto selecionado (PROCESS_TEXT), texto compartilhado e prints longos (ACTION_SEND) -->
+        <activity
+            android:name=".reader.ReadAloudReceiverActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/read_aloud_action_label"
+            android:theme="@style/Theme.Canarinho.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 
@@ -73,6 +115,11 @@
             android:name=".service.FloatingPillService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <service
+            android:name=".reader.ScreenReaderService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|mediaPlayback" />
 
         <receiver
             android:name=".service.BootReceiver"

@@ -40,7 +40,7 @@
 
     <string name="switch_floating_pill">Botón Flotante (Bajo Demanda)</string>
     <string name="switch_auto_start_boot">Iniciar tras reiniciar el teléfono (espera de 1 min)</string>
-    <string name="pill_status_active">Activo en pantalla • copia automáticamente al portapapeles y muestra el acceso \'Enviar\'. Mantén pulsada la píldora 1s o usa Ajustes Rápidos para ocultarla.</string>
+    <string name="pill_status_active">Activo en pantalla • toca para dictar, mantén pulsado para leer la pantalla en voz alta (OCR + TTS sin conexión) y arrastra a la ✕ inferior (o usa Ajustes Rápidos) para ocultar.</string>
     <string name="pill_status_hidden">Oculto • actívalo aquí o desde el bloque \'Píldora Canarinho\' en Ajustes Rápidos cuando quieras dictar.</string>
 
     <string name="last_transcript_header">Última Transcripción</string>
@@ -174,7 +174,7 @@
     <string name="faq_q1">¿Por qué Canarinho no bloquea bancos, billeteras cripto ni apps corporativas?</string>
     <string name="faq_a1">Porque eliminamos por completo el permiso de Accesibilidad (BIND_ACCESSIBILITY_SERVICE) y el acceso amplio a archivos. Canarinho sigue Privacy by Design: nunca lee tu pantalla, nunca intercepta contraseñas y convive con total seguridad con apps bancarias, billeteras financieras/cripto, suites corporativas de correo/colaboración y cualquier app personal.</string>
     <string name="faq_q2">¿Cómo oculto y vuelvo a activar el botón flotante rápidamente?</string>
-    <string name="faq_a2">• Para ocultar: mantén pulsado el botón flotante ~1 segundo, toca la notificación o desactívalo en \'Píldora Canarinho\' en Ajustes Rápidos.\n• Para reactivar: toca \'Píldora Canarinho\' en Ajustes Rápidos o actívalo en la pestaña Inicio.\n• Tras reiniciar el teléfono, Canarinho puede reaparecer automáticamente después de 1 minuto (si está activado).</string>
+    <string name="faq_a2">• Para leer la pantalla en voz alta: mantén pulsada la píldora (~0,7s) para seleccionar el área (o pantalla completa) y toca \'+ Sig. pantalla\' tras desplazarte, o comparte texto/capturas largas a \'Escuchar en Canarinho\'.\n• Para ocultar: arrastra la píldora a la ✕ inferior, toca la notificación o usa \'Píldora Canarinho\' en Ajustes Rápidos.\n• Para reactivar: usa Ajustes Rápidos o la pestaña Inicio.</string>
     <string name="faq_q3">¿Las grabaciones largas (más de 1 minuto) funcionan sin cortarse?</string>
     <string name="faq_a3" formatted="false">¡Sí! El audio se divide automáticamente en las pausas naturales en bloques de hasta 26 segundos y se une sin repetir palabras, mostrando el progreso en vivo del 0% al 100% en el anillo dorado.</string>
     <string name="faq_q4">¿Qué modelo elegir (Turbo, Small o Corrector IA)?</string>
@@ -242,4 +242,28 @@
     <string name="ime_btn_keyboard">⌨ Teclado</string>
     <string name="ime_btn_space">Espacio</string>
     <string name="ime_btn_send">↵ Enviar</string>
+
+    <!-- Lector de Pantalla Sin Conexión (OCR + TTS + Compartir) -->
+    <string name="read_aloud_action_label">Escuchar en Canarinho</string>
+    <string name="cd_captured_screen">Pantalla capturada para selección de texto</string>
+    <string name="reader_select_instruction">Arrastra para seleccionar texto o toca Pantalla Completa</string>
+    <string name="reader_btn_full_screen">Pantalla Completa</string>
+    <string name="reader_btn_read_selection">Leer Selección</string>
+    <string name="reader_notification_channel">Lector de Pantalla Sin Conexión Canarinho</string>
+    <string name="reader_notification_title">Canarinho leyendo en voz alta</string>
+    <string name="reader_notification_text" formatted="false">100% sin conexión • toca Detener para cerrar</string>
+    <string name="reader_btn_stop">Detener</string>
+    <string name="reader_status_reading_default">📖 Lector Sin Conexión Canarinho</string>
+    <string name="reader_status_extracting">🔍 Extrayendo texto sin conexión...</string>
+    <string name="reader_status_playing">🔊 Leyendo • parte %1$d/%2$d</string>
+    <string name="reader_status_paused">⏸ En pausa • parte %1$d/%2$d</string>
+    <string name="reader_status_finished">✓ Lectura finalizada (%1$d partes)</string>
+    <string name="reader_btn_pause">⏸ Pausar</string>
+    <string name="reader_btn_play">▶ Leer</string>
+    <string name="reader_btn_next_screen">+ Sig. pantalla</string>
+    <string name="reader_toast_permission_denied">Captura cancelada por el usuario.</string>
+    <string name="reader_toast_capture_failed">No se pudo capturar la pantalla (apps protegidas bloquean capturas).</string>
+    <string name="reader_toast_no_text">No se encontró texto legible.</string>
+    <string name="reader_toast_continuation_added">¡Continuación añadida a la cola de lectura!</string>
+    <string name="reader_toast_continuation_duplicate">Ese fragmento ya se leyó. Desplázate un poco más para continuar.</string>
 </resources>

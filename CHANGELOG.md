@@ -6,6 +6,16 @@
 
 ## 🇧🇷 Português
 
+### [0.13-alpha] — Pré-release (2026-12-05 • `versionCode 10`)
+
+#### Adicionado
+- **🔊 Leitor de Tela 100% Offline (`org.canarinho.voice.reader`) — Zero Acessibilidade:**
+  - **Segurar a pílula (~0,7 s) → Selecionar Área ou Tela Inteira (`RegionSelectActivity` + `CropSelectionView`):** captura 1 único frame em RAM volátil via `MediaProjection` (nunca grava print em disco e respeita `FLAG_SECURE` de apps bancários), extrai o texto **100% offline** via ML Kit Text Recognition bundled (`ScreenOcrEngine`) e lê em voz alta com o TTS nativo offline (`OfflineTtsReader`, PT-BR / EN / ES).
+  - **Mini-Player Flutuante com `+ Próx. tela` (`ScreenReaderService`):** controles de **Play/Pausar**, **velocidade (`1.0x` a `2.0x`)**, **Copiar** e **`+ Próx. tela`** para continuar lendo após rolar a página manualmente — com deduplicação inteligente de linhas repetidas e cabeçalhos fixos (`ScreenTextMerger`).
+  - **Integração global (`ReadAloudReceiverActivity`):** aparece no menu de seleção de texto do Android (`PROCESS_TEXT` → *"Ouvir no Canarinho"*) e no menu **Compartilhar** (`ACTION_SEND` para textos e imagens/prints longos com rolagem, fatiados automaticamente no OCR para máxima nitidez).
+  - **Novo gesto para ocultar a pílula:** arraste a pílula até o alvo circular **`✕`** na base da tela (além da notificação e das Configurações Rápidas).
+- **🧪 +5 Testes Unitários (`ScreenTextMergerTest` — total de 28 testes no CI):** valida deduplicação exata e tolerante a ruído de OCR após rolagem, cabeçalhos fixos, junção de fatias de prints longos e fatiamento de frases para TTS.
+
 ### [0.12-alpha] — Pré-release (2026-12-01 • `versionCode 9`)
 
 #### Adicionado
@@ -50,6 +60,16 @@
 ---
 
 ## 🇺🇸 English
+
+### [0.13-alpha] — Pre-release (2026-12-05 • `versionCode 10`)
+
+#### Added
+- **🔊 100% Offline Screen Reader (`org.canarinho.voice.reader`) — Zero Accessibility:**
+  - **Hold Pill (~0.7s) → Select Area or Full Screen (`RegionSelectActivity` + `CropSelectionView`):** captures a single volatile RAM-only frame via `MediaProjection` (never saved to disk, automatically respects banking `FLAG_SECURE`), runs bundled **100% offline OCR** (`ScreenOcrEngine`), and reads aloud via native offline Android TTS (`OfflineTtsReader`, PT-BR / EN / ES).
+  - **Floating Mini-Player with `+ Next screen` (`ScreenReaderService`):** Play/Pause, speed (`1.0x–2.0x`), Copy, and **`+ Next screen`** to append manually scrolled content with automatic overlap deduplication (`ScreenTextMerger`).
+  - **System-Wide Share & Text Menu (`ReadAloudReceiverActivity`):** registers `PROCESS_TEXT` (*"Read with Canarinho"*) and `ACTION_SEND` (`text/plain` and `image/*` including tall native scrolling screenshots sliced automatically for crisp OCR).
+  - **Drag-to-`✕` Pill Dismiss:** drag the floating pill onto the bottom `✕` target (in addition to the notification and Quick Settings tile).
+- **🧪 +5 Unit Tests (`ScreenTextMergerTest` — 28 total automated tests in CI):** verifies exact/fuzzy scroll overlap deduplication, sticky headers, multi-slice scrolling screenshot merging, and TTS sentence chunking.
 
 ### [0.12-alpha] — Pre-release (2026-12-01 • `versionCode 9`)
 

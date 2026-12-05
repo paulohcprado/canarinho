@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import org.canarinho.voice.R
 import org.canarinho.voice.ai.CanarinhoEngineManager
 import org.canarinho.voice.audio.PcmAudioRecorder
+import org.canarinho.voice.reader.ScreenCapturePermissionActivity
 import org.canarinho.voice.ui.EqualizerView
 import org.canarinho.voice.ui.ProcessingProgressView
 import org.canarinho.voice.util.AppLocaleManager
@@ -58,6 +59,7 @@ class FloatingPillService : Service() {
 
     private var resultChipView: View? = null
     private var resultChipDismissJob: Job? = null
+    private var dismissZoneView: View? = null
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val recorder = PcmAudioRecorder()
@@ -273,7 +275,8 @@ class FloatingPillService : Service() {
                 container = view,
                 params = params,
                 onClick = { toggleRecording(view, btnMic, eqView, progress) },
-                onLongPress = { dismissPillFromLongPress() }
+                onLongPress = { launchScreenReaderCapture() },
+                onDragDismiss = { dismissPillFromDrag() }
             )
 
             windowManager.addView(view, params)
@@ -286,7 +289,17 @@ class FloatingPillService : Service() {
         }
     }
 
-    private fun dismissPillFromLongPress() {
+    private fun launchScreenReaderCapture() {
+        if (isRecording || isProcessing) return
+        vibrate(30)
+        hideResultChip()
+        val intent = Intent(this, ScreenCapturePermissionActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+    }
+
+    private fun dismissPillFromDrag() {
         if (isRecording || isProcessing) return
         vibrate(35)
         getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
@@ -299,6 +312,59 @@ class FloatingPillService : Service() {
             Toast.LENGTH_SHORT
         ).show()
         stopSelf()
+    }
+
+    private fun showDismissZone() {
+        if (dismissZoneView != null) return
+        try {
+            val view = LayoutInflater.from(loc()).inflate(R.layout.overlay_dismiss_zone, null)
+            val sizePx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                64f,
+                resources.displayMetrics
+            ).toInt()
+            val bottomMarginPx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                56f,
+                resources.displayMetrics
+            ).toInt()
+            val params = WindowManager.LayoutParams(
+                sizePx,
+                sizePx,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                y = bottomMarginPx
+            }
+            windowManager.addView(view, params)
+            dismissZoneView = view
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun hideDismissZone() {
+        dismissZoneView?.let {
+            try {
+                windowManager.removeView(it)
+            } catch (_: Exception) {
+            }
+            dismissZoneView = null
+        }
+    }
+
+    private fun isOverDismissZone(rawX: Float, rawY: Float): Boolean {
+        val dm = resources.displayMetrics
+        val centerX = dm.widthPixels / 2f
+        val bottomMarginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 88f, dm)
+        val centerY = dm.heightPixels - bottomMarginPx
+        val radiusPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 68f, dm)
+        val dx = rawX - centerX
+        val dy = rawY - centerY
+        return (dx * dx + dy * dy) <= (radiusPx * radiusPx)
     }
 
     private fun toggleRecording(
@@ -496,7 +562,8 @@ class FloatingPillService : Service() {
         container: View,
         params: WindowManager.LayoutParams,
         onClick: () -> Unit,
-        onLongPress: () -> Unit
+        onLongPress: () -> Unit,
+        onDragDismiss: () -> Unit
     ) {
         var initialX = 0
         var initialY = 0
@@ -504,6 +571,7 @@ class FloatingPillService : Service() {
         var initialTouchY = 0f
         var isDragging = false
         var longPressTriggered = false
+        var hoveringDismiss = false
 
         val listener = View.OnTouchListener { _, event ->
             when (event.action) {
@@ -514,10 +582,11 @@ class FloatingPillService : Service() {
                     initialTouchY = event.rawY
                     isDragging = false
                     longPressTriggered = false
+                    hoveringDismiss = false
 
                     longPressJob?.cancel()
                     longPressJob = serviceScope.launch {
-                        delay(700)
+                        delay(650)
                         if (!isDragging) {
                             longPressTriggered = true
                             onLongPress()
@@ -531,6 +600,9 @@ class FloatingPillService : Service() {
                     if (!isDragging && (abs(dx) > 14f || abs(dy) > 14f)) {
                         isDragging = true
                         longPressJob?.cancel()
+                        if (!isRecording && !isProcessing) {
+                            showDismissZone()
+                        }
                     }
                     if (isDragging && !longPressTriggered) {
                         params.x = initialX - dx.toInt()
@@ -539,12 +611,25 @@ class FloatingPillService : Service() {
                             windowManager.updateViewLayout(container, params)
                         } catch (_: Exception) {
                         }
+                        if (!isRecording && !isProcessing) {
+                            val nowHover = isOverDismissZone(event.rawX, event.rawY)
+                            if (nowHover != hoveringDismiss) {
+                                hoveringDismiss = nowHover
+                                dismissZoneView?.setBackgroundResource(
+                                    if (nowHover) R.drawable.bg_dismiss_zone_active else R.drawable.bg_dismiss_zone
+                                )
+                                if (nowHover) vibrate(15)
+                            }
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     longPressJob?.cancel()
-                    if (event.action == MotionEvent.ACTION_UP && !isDragging && !longPressTriggered) {
+                    hideDismissZone()
+                    if (event.action == MotionEvent.ACTION_UP && isDragging && hoveringDismiss) {
+                        onDragDismiss()
+                    } else if (event.action == MotionEvent.ACTION_UP && !isDragging && !longPressTriggered) {
                         onClick()
                     }
                     true
@@ -570,6 +655,7 @@ class FloatingPillService : Service() {
         longPressJob?.cancel()
         eqFeedJob?.cancel()
         hideResultChip()
+        hideDismissZone()
         overlayView?.let {
             try {
                 windowManager.removeView(it)

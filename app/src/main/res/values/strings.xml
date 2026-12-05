@@ -40,7 +40,7 @@
 
     <string name="switch_floating_pill">Botão Flutuante (Sob Demanda)</string>
     <string name="switch_auto_start_boot">Iniciar após reiniciar o celular (atraso de 1 min)</string>
-    <string name="pill_status_active">Ativo na tela • copia para a área de transferência e exibe o atalho \'Enviar\'. Segure a pílula por 1s ou toque no bloco das Configurações Rápidas para ocultar.</string>
+    <string name="pill_status_active">Ativo na tela • toque para ditar, segure para ler a tela em voz alta (OCR + TTS offline) e arraste para o ✕ na base (ou use Configurações Rápidas) para ocultar.</string>
     <string name="pill_status_hidden">Oculto • ative aqui ou pelo bloco \'Pílula Canarinho\' nas Configurações Rápidas quando quiser ditar.</string>
 
     <string name="last_transcript_header">Última Transcrição</string>
@@ -174,7 +174,7 @@
     <string name="faq_q1">Por que o Canarinho não bloqueia bancos, carteiras cripto ou apps corporativos?</string>
     <string name="faq_a1">Porque removemos completamente a permissão de Acessibilidade (BIND_ACCESSIBILITY_SERVICE) e o acesso amplo a arquivos. O Canarinho segue Privacy by Design: ele não lê sua tela, não intercepta senhas nem interfere em aplicativos bancários, movimentação financeira, carteiras de criptomoedas, ferramentas corporativas de e-mail/colaboração ou qualquer app pessoal.</string>
     <string name="faq_q2">Como oculto e reativo o botão flutuante rapidamente?</string>
-    <string name="faq_a2">• Para ocultar: segure o botão flutuante parado por ~1 segundo, toque na notificação ou desligue no bloco \'Pílula Canarinho\' nas Configurações Rápidas.\n• Para reativar: toque no bloco \'Pílula Canarinho\' nas Configurações Rápidas ou na aba Início do app.\n• Após reiniciar o celular, o Canarinho reaparece automaticamente após 1 minuto (se a chave estiver ligada).</string>
+    <string name="faq_a2">• Para ler a tela em voz alta: segure a pílula (~0,7s) para selecionar a área desejada (ou tela inteira) e use \'+ Próx. tela\' para continuar lendo após rolar, ou compartilhe textos/prints longos para \'Ouvir no Canarinho\'.\n• Para ocultar a pílula: arraste-a até o ✕ na base da tela, toque na notificação ou desligue em \'Pílula Canarinho\' nas Configurações Rápidas.\n• Para reativar: toque em \'Pílula Canarinho\' nas Configurações Rápidas ou na aba Início.</string>
     <string name="faq_q3">Falas longas (acima de 1 minuto) funcionam sem cortar?</string>
     <string name="faq_a3" formatted="false">Sim! O áudio é dividido automaticamente em blocos de até 26 segundos nas pausas naturais da sua fala e reunido sem repetir palavras, mostrando o progresso de 0% a 100% no anel dourado.</string>
     <string name="faq_q4">Qual modelo escolher (Turbo, Small ou Corretor IA)?</string>
@@ -242,4 +242,28 @@
     <string name="ime_btn_keyboard">⌨ Teclado</string>
     <string name="ime_btn_space">Espaço</string>
     <string name="ime_btn_send">↵ Enviar</string>
+
+    <!-- Leitor de Tela Offline (OCR + TTS + Compartilhar) -->
+    <string name="read_aloud_action_label">Ouvir no Canarinho</string>
+    <string name="cd_captured_screen">Tela capturada para seleção de texto</string>
+    <string name="reader_select_instruction">Arraste para selecionar o texto ou toque em Tela Inteira</string>
+    <string name="reader_btn_full_screen">Tela Inteira</string>
+    <string name="reader_btn_read_selection">Ler Seleção</string>
+    <string name="reader_notification_channel">Leitor de Tela Offline Canarinho</string>
+    <string name="reader_notification_title">Canarinho lendo em voz alta</string>
+    <string name="reader_notification_text" formatted="false">Processamento 100% offline • toque em Parar para encerrar</string>
+    <string name="reader_btn_stop">Parar</string>
+    <string name="reader_status_reading_default">📖 Leitor Offline Canarinho</string>
+    <string name="reader_status_extracting">🔍 Extraindo texto offline...</string>
+    <string name="reader_status_playing">🔊 Lendo • parte %1$d/%2$d</string>
+    <string name="reader_status_paused">⏸ Pausado • parte %1$d/%2$d</string>
+    <string name="reader_status_finished">✓ Leitura concluída (%1$d partes)</string>
+    <string name="reader_btn_pause">⏸ Pausar</string>
+    <string name="reader_btn_play">▶ Ler</string>
+    <string name="reader_btn_next_screen">+ Próx. tela</string>
+    <string name="reader_toast_permission_denied">Captura cancelada pelo usuário.</string>
+    <string name="reader_toast_capture_failed">Não foi possível capturar a tela (apps protegidos bloqueiam captura).</string>
+    <string name="reader_toast_no_text">Nenhum texto legível encontrado.</string>
+    <string name="reader_toast_continuation_added">Continuação adicionada à fila de leitura!</string>
+    <string name="reader_toast_continuation_duplicate">Esse trecho já foi lido. Role um pouco mais para continuar.</string>
 </resources>
