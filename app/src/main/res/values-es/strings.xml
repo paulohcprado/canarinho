@@ -261,9 +261,24 @@
     <string name="reader_btn_pause">⏸ Pausar</string>
     <string name="reader_btn_play">▶ Leer</string>
     <string name="reader_btn_next_screen">+ Sig. pantalla</string>
+    <string name="reader_btn_voice_default">🗣️ Voz</string>
+    <string name="reader_btn_voice_num">🗣️ V%1$d</string>
+    <string name="reader_toast_voice_switched">Voz sin conexión %1$d de %2$d seleccionada</string>
+    <string name="reader_toast_single_voice">Solo hay 1 voz sin conexión instalada para este idioma.</string>
     <string name="reader_toast_permission_denied">Captura cancelada por el usuario.</string>
     <string name="reader_toast_capture_failed">No se pudo capturar la pantalla (apps protegidas bloquean capturas).</string>
     <string name="reader_toast_no_text">No se encontró texto legible.</string>
     <string name="reader_toast_continuation_added">¡Continuación añadida a la cola de lectura!</string>
-    <string name="reader_toast_continuation_duplicate">Ese fragmento ya se leyó. Desplázate un poco más para continuar.</string>
+    <string name="reader_toast_continuation_duplicate">Mismo fragmento en pantalla. Desplaza hacia abajo primero y toca + Sig. pantalla.</string>
+    <string name="reader_btn_auto_on">🔄 Auto: ON</string>
+    <string name="reader_btn_auto_off">🔄 Auto: OFF</string>
+    <string name="reader_toast_auto_on">¡Auto-lectura al desplazar activada! Baja la pantalla y Canarinho leerá el nuevo texto.</string>
+    <string name="reader_toast_auto_off">Auto-lectura al desplazar desactivada. Usa + Sig. pantalla para continuar.</string>
+
+    <!-- Sección Lector de Pantalla en Modelos -->
+    <string name="section_screen_reader">Lector de Pantalla Sin Conexión (Opcional)</string>
+    <string name="switch_screen_reader_label">Activar lectura de pantalla al mantener la píldora</string>
+    <string name="screen_reader_desc" formatted="false">Extrae texto de la pantalla 100% sin conexión (OCR local + voz sin conexión) sin AccessibilityService (seguro con apps bancarias). Para cerrar la píldora, arrástrala al botón ✕ inferior.</string>
+    <string name="screen_reader_status_on">✅ Activado • Mantén quieta la píldora para leer la pantalla; arrastra al ✕ inferior para cerrar.</string>
+    <string name="screen_reader_status_off">⏸ Desactivado • Mantén o arrastra la píldora al ✕ inferior para cerrar.</string>
 </resources>

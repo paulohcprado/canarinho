@@ -1,18 +1,23 @@
 package org.canarinho.voice.reader
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
+import android.util.Log
 import org.canarinho.voice.ai.CanarinhoEngineManager
 import org.canarinho.voice.util.AppLocaleManager
 import java.util.Locale
 
 /**
  * 100% Offline native Android Text-to-Speech queue reader with:
- * - Pause / Resume from exact current sentence
- * - Live speech rate switching (1.0x .. 2.0x)
+ * - Automatic preference for Google Speech Services (com.google.android.tts) high-quality
+ *   offline neural voices over robotic legacy engines, with graceful fallback
+ * - One-tap offline voice switcher persisted across sessions
+ * - Pause / Resume from exact current sentence + live speed switching (1.0x .. 2.0x)
  * - Seamless mid-playback queue appending (+ Next screen continuation)
  */
 class OfflineTtsReader(
@@ -26,7 +31,9 @@ class OfflineTtsReader(
         val totalChunks: Int,
         val speed: Float,
         val currentPreview: String,
-        val fullText: String
+        val fullText: String,
+        val voiceIndex: Int,
+        val voiceCount: Int
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -35,55 +42,91 @@ class OfflineTtsReader(
 
     private val chunks = ArrayList<String>()
     private val fullTextBuilder = StringBuilder()
+    private var availableOfflineVoices: List<Voice> = emptyList()
+    private var activeVoiceIndex: Int = 0
     private var currentIndex = 0
     private var isPlaying = false
     private var isPaused = false
     private var speed: Float = loadSavedSpeed()
 
     init {
-        tts = TextToSpeech(context.applicationContext) { status ->
+        initEngine(preferGoogleEngine = isPackageInstalled(GOOGLE_TTS_PACKAGE))
+    }
+
+    private fun isPackageInstalled(pkg: String): Boolean {
+        return try {
+            context.packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun initEngine(preferGoogleEngine: Boolean) {
+        val listener = TextToSpeech.OnInitListener { status ->
             if (status == TextToSpeech.SUCCESS) {
                 isReady = true
-                applyBestLocale()
+                configureBestOfflineVoice()
                 tts?.setSpeechRate(speed)
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {
-                        mainHandler.post { notifyState() }
-                    }
-
-                    override fun onDone(utteranceId: String?) {
-                        mainHandler.post {
-                            if (!isPlaying || isPaused) return@post
-                            if (currentIndex + 1 < chunks.size) {
-                                currentIndex++
-                                speakCurrentChunk()
-                            } else {
-                                isPlaying = false
-                                isPaused = false
-                                notifyState()
-                            }
-                        }
-                    }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) {
-                        mainHandler.post {
-                            isPlaying = false
-                            isPaused = false
-                            notifyState()
-                        }
-                    }
-                })
+                tts?.setPitch(NATURAL_PITCH)
+                attachProgressListener()
                 if (isPlaying && !isPaused && chunks.isNotEmpty()) {
                     mainHandler.post { speakCurrentChunk() }
+                } else {
+                    mainHandler.post { notifyState() }
                 }
+            } else if (preferGoogleEngine) {
+                Log.w(TAG, "Google TTS init failed (status=$status), falling back to system default TTS")
+                try {
+                    tts?.shutdown()
+                } catch (_: Exception) {
+                }
+                initEngine(preferGoogleEngine = false)
             }
         }
+        tts = if (preferGoogleEngine) {
+            TextToSpeech(context.applicationContext, listener, GOOGLE_TTS_PACKAGE)
+        } else {
+            TextToSpeech(context.applicationContext, listener)
+        }
+    }
+
+    private fun attachProgressListener() {
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                mainHandler.post { notifyState() }
+            }
+
+            override fun onDone(utteranceId: String?) {
+                mainHandler.post {
+                    if (!isPlaying || isPaused) return@post
+                    if (currentIndex + 1 < chunks.size) {
+                        currentIndex++
+                        speakCurrentChunk()
+                    } else {
+                        isPlaying = false
+                        isPaused = false
+                        notifyState()
+                    }
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                mainHandler.post {
+                    isPlaying = false
+                    isPaused = false
+                    notifyState()
+                }
+            }
+        })
     }
 
     private fun loadSavedSpeed(): Float {
         return context.getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
-            .getFloat(KEY_TTS_SPEED, 1.0f)
+            .getFloat(KEY_TTS_SPEED, 1.05f)
             .coerceIn(0.8f, 2.2f)
     }
 
@@ -94,23 +137,108 @@ class OfflineTtsReader(
             .apply()
     }
 
-    private fun applyBestLocale() {
-        val engine = tts ?: return
+    private fun getTargetLocale(): Locale {
         val prefs = context.getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
         val langPref = prefs.getString("language_code", null)
         val tag = when {
             langPref in listOf("pt", "en", "es") -> langPref!!
             else -> AppLocaleManager.getCurrentLocaleTag(context)
         }
-        val preferred = when (tag) {
+        return when (tag) {
             "en" -> Locale.US
             "es" -> Locale("es", "ES")
             else -> Locale("pt", "BR")
         }
-        val res = engine.setLanguage(preferred)
+    }
+
+    private fun configureBestOfflineVoice() {
+        val engine = tts ?: return
+        val targetLocale = getTargetLocale()
+        val langPrefix = targetLocale.language.lowercase(Locale.ROOT)
+        val countryPref = targetLocale.country.uppercase(Locale.ROOT)
+
+        val res = engine.setLanguage(targetLocale)
         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
             engine.setLanguage(Locale.getDefault())
         }
+
+        val allVoices = try {
+            engine.voices?.toList().orEmpty()
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        // Privacy by Design: strictly OFFLINE voices only (never send screen text to cloud TTS!)
+        val offlineMatching = allVoices
+            .filter { v ->
+                !v.isNetworkConnectionRequired &&
+                    v.locale?.language?.lowercase(Locale.ROOT) == langPrefix &&
+                    !(v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) ?: false)
+            }
+            .sortedWith(
+                compareByDescending<Voice> { it.locale?.country?.uppercase(Locale.ROOT) == countryPref }
+                    .thenByDescending { it.quality }
+                    .thenByDescending { scoreVoiceNaturalness(it.name) }
+            )
+
+        availableOfflineVoices = offlineMatching
+        if (offlineMatching.isEmpty()) {
+            activeVoiceIndex = 0
+            return
+        }
+
+        val prefs = context.getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+        val savedVoiceName = prefs.getString("${KEY_TTS_VOICE_PREFIX}_$langPrefix", null)
+        val savedIdx = if (savedVoiceName != null) {
+            offlineMatching.indexOfFirst { it.name == savedVoiceName }
+        } else {
+            -1
+        }
+        activeVoiceIndex = if (savedIdx >= 0) savedIdx else 0
+        val chosen = offlineMatching[activeVoiceIndex]
+        try {
+            engine.voice = chosen
+            Log.i(TAG, "Selected offline voice: ${chosen.name} (quality=${chosen.quality}, total=${offlineMatching.size})")
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not apply voice ${chosen.name}: ${e.message}")
+        }
+    }
+
+    private fun scoreVoiceNaturalness(name: String): Int {
+        val lower = name.lowercase(Locale.ROOT)
+        var score = 0
+        if (lower.contains("local")) score += 40
+        if (lower.contains("neural") || lower.contains("wavenet")) score += 50
+        // Google's newer local Brazilian Portuguese voices (pt-br-x-ptd/pte/afs/jfs-local)
+        if (lower.contains("pt-br-x-")) score += 30
+        if (lower.contains("en-us-x-")) score += 30
+        if (lower.contains("es-es-x-") || lower.contains("es-us-x-")) score += 30
+        if (lower.contains("network")) score -= 100
+        if (lower.contains("compact") || lower.contains("low")) score -= 30
+        return score
+    }
+
+    fun cycleVoice(): Pair<Int, Int> {
+        val engine = tts ?: return (0 to 0)
+        if (availableOfflineVoices.size <= 1) {
+            return (1 to availableOfflineVoices.size)
+        }
+        activeVoiceIndex = (activeVoiceIndex + 1) % availableOfflineVoices.size
+        val chosen = availableOfflineVoices[activeVoiceIndex]
+        try {
+            engine.voice = chosen
+            val langPrefix = getTargetLocale().language.lowercase(Locale.ROOT)
+            context.getSharedPreferences(CanarinhoEngineManager.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString("${KEY_TTS_VOICE_PREFIX}_$langPrefix", chosen.name)
+                .apply()
+        } catch (_: Exception) {
+        }
+        if (isPlaying && !isPaused) {
+            speakCurrentChunk()
+        }
+        notifyState()
+        return (activeVoiceIndex + 1) to availableOfflineVoices.size
     }
 
     fun startFresh(text: String) {
@@ -120,30 +248,27 @@ class OfflineTtsReader(
         chunks.clear()
         chunks.addAll(newChunks)
         fullTextBuilder.clear()
-        fullTextBuilder.append(text.trim())
+        fullTextBuilder.append(ScreenTextMerger.reflowOcrParagraphs(text))
         currentIndex = 0
         isPlaying = true
         isPaused = false
-        applyBestLocale()
+        configureBestOfflineVoice()
         speakCurrentChunk()
         notifyState()
     }
 
-    /**
-     * Appends scrolled continuation text deduplicating overlap without interrupting active speech.
-     * Returns true if new text was added, false if everything was already read.
-     */
     fun appendContinuation(nextRawText: String): Boolean {
         val existing = fullTextBuilder.toString()
         val addition = ScreenTextMerger.extractNewContinuation(existing, nextRawText)
         if (addition.isBlank()) return false
 
-        val newChunks = ScreenTextMerger.splitIntoTtsChunks(addition)
+        val reflowedAddition = ScreenTextMerger.reflowOcrParagraphs(addition)
+        val newChunks = ScreenTextMerger.splitIntoTtsChunks(reflowedAddition)
         if (newChunks.isEmpty()) return false
 
         val wasFinished = !isPlaying && !isPaused
         if (fullTextBuilder.isNotEmpty()) fullTextBuilder.append('\n')
-        fullTextBuilder.append(addition)
+        fullTextBuilder.append(reflowedAddition)
 
         val insertStart = chunks.size
         chunks.addAll(newChunks)
@@ -181,7 +306,6 @@ class OfflineTtsReader(
         saveSpeed(nextSpeed)
         tts?.setSpeechRate(nextSpeed)
         if (isPlaying && !isPaused) {
-            // Restart current sentence smoothly at new speed
             speakCurrentChunk()
         }
         notifyState()
@@ -211,6 +335,7 @@ class OfflineTtsReader(
         if (!isReady || currentIndex !in chunks.indices) return
         val engine = tts ?: return
         engine.setSpeechRate(speed)
+        engine.setPitch(NATURAL_PITCH)
         engine.speak(chunks[currentIndex], TextToSpeech.QUEUE_FLUSH, null, "canarinho_tts_$currentIndex")
     }
 
@@ -224,7 +349,9 @@ class OfflineTtsReader(
                 totalChunks = chunks.size,
                 speed = speed,
                 currentPreview = preview,
-                fullText = fullTextBuilder.toString()
+                fullText = fullTextBuilder.toString(),
+                voiceIndex = if (availableOfflineVoices.isNotEmpty()) activeVoiceIndex + 1 else 0,
+                voiceCount = availableOfflineVoices.size
             )
         )
     }
@@ -240,7 +367,11 @@ class OfflineTtsReader(
     }
 
     companion object {
+        private const val TAG = "OfflineTtsReader"
+        private const val GOOGLE_TTS_PACKAGE = "com.google.android.tts"
         private const val KEY_TTS_SPEED = "reader_tts_speed"
-        private val SPEED_STEPS = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+        private const val KEY_TTS_VOICE_PREFIX = "reader_tts_voice"
+        private const val NATURAL_PITCH = 0.98f
+        private val SPEED_STEPS = listOf(1.0f, 1.15f, 1.3f, 1.5f, 1.75f, 2.0f)
     }
 }

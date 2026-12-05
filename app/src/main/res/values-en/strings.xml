@@ -261,9 +261,24 @@
     <string name="reader_btn_pause">⏸ Pause</string>
     <string name="reader_btn_play">▶ Play</string>
     <string name="reader_btn_next_screen">+ Next screen</string>
+    <string name="reader_btn_voice_default">🗣️ Voice</string>
+    <string name="reader_btn_voice_num">🗣️ V%1$d</string>
+    <string name="reader_toast_voice_switched">Offline voice %1$d of %2$d selected</string>
+    <string name="reader_toast_single_voice">Only 1 offline voice installed for this language.</string>
     <string name="reader_toast_permission_denied">Screen capture cancelled.</string>
     <string name="reader_toast_capture_failed">Could not capture screen (protected apps block capture).</string>
     <string name="reader_toast_no_text">No readable text found.</string>
     <string name="reader_toast_continuation_added">Continuation added to reading queue!</string>
-    <string name="reader_toast_continuation_duplicate">This passage was already read. Scroll further to continue.</string>
+    <string name="reader_toast_continuation_duplicate">Same passage on screen. Scroll down first, then tap + Next screen again.</string>
+    <string name="reader_btn_auto_on">🔄 Auto: ON</string>
+    <string name="reader_btn_auto_off">🔄 Auto: OFF</string>
+    <string name="reader_toast_auto_on">Auto-read on scroll enabled! Scroll down and Canarinho reads new text automatically.</string>
+    <string name="reader_toast_auto_off">Auto-read on scroll disabled. Tap + Next screen whenever you want to continue.</string>
+
+    <!-- Screen Reader Section in Models tab -->
+    <string name="section_screen_reader">Offline Screen Reader (Optional)</string>
+    <string name="switch_screen_reader_label">Enable screen reading when holding the pill</string>
+    <string name="screen_reader_desc" formatted="false">Reads on-screen text 100% offline (local OCR + offline voice) with zero AccessibilityService (banking-app safe). To close the pill anytime, drag it to the bottom ✕ button.</string>
+    <string name="screen_reader_status_on">✅ Enabled • Hold the pill still to read the screen; drag to the bottom ✕ to close.</string>
+    <string name="screen_reader_status_off">⏸ Disabled • Hold or drag the pill to the bottom ✕ to close.</string>
 </resources>

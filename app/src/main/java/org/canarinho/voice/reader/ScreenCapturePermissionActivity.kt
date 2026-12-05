@@ -3,7 +3,9 @@ package org.canarinho.voice.reader
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +16,8 @@ import org.canarinho.voice.util.AppLocaleManager
 
 /**
  * Translucent trampoline that requests one-time Android system MediaProjection consent.
+ * On Android 14+, defaults directly to capturing the entire display so the user approves
+ * once per reading session instead of navigating single-app menus.
  * Respects FLAG_SECURE automatically (banking apps / sensitive password screens remain protected).
  */
 class ScreenCapturePermissionActivity : AppCompatActivity() {
@@ -43,6 +47,11 @@ class ScreenCapturePermissionActivity : AppCompatActivity() {
         appendMode = intent.getBooleanExtra(ScreenReaderService.EXTRA_APPEND_MODE, false)
 
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        captureLauncher.launch(mpm.createScreenCaptureIntent())
+        val captureIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            mpm.createScreenCaptureIntent()
+        }
+        captureLauncher.launch(captureIntent)
     }
 }

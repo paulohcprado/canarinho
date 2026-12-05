@@ -58,17 +58,21 @@ class RegionSelectActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_region_full).setOnClickListener {
             handedOffToService = true
-            dispatchOcrToService()
+            dispatchOcrToService(cropLeftFrac = 0f, cropRightFrac = 1f)
             finish()
         }
 
         findViewById<Button>(R.id.btn_region_read_crop).setOnClickListener {
-            val cropped = cropBitmapToViewSelection(bitmap, img, cropView.getSelectionRect())
-            if (cropped != null) {
+            val cropRect = cropBitmapToViewSelection(bitmap, img, cropView.getSelectionRect())
+            if (cropRect != null) {
+                val (cropped, leftFrac, rightFrac) = cropRect
                 TransientFrameBuffer.store(cropped)
+                handedOffToService = true
+                dispatchOcrToService(cropLeftFrac = leftFrac, cropRightFrac = rightFrac)
+            } else {
+                handedOffToService = true
+                dispatchOcrToService(cropLeftFrac = 0f, cropRightFrac = 1f)
             }
-            handedOffToService = true
-            dispatchOcrToService()
             finish()
         }
     }
@@ -77,7 +81,7 @@ class RegionSelectActivity : AppCompatActivity() {
         source: Bitmap,
         imageView: ImageView,
         viewSelection: RectF
-    ): Bitmap? {
+    ): Triple<Bitmap, Float, Float>? {
         if (source.isRecycled || imageView.width <= 0 || imageView.height <= 0) return null
         val inverse = Matrix()
         if (!imageView.imageMatrix.invert(inverse)) return null
@@ -94,22 +98,28 @@ class RegionSelectActivity : AppCompatActivity() {
         if (w < 16 || h < 16) return null
 
         return try {
-            Bitmap.createBitmap(source, left, top, w, h)
+            val bmp = Bitmap.createBitmap(source, left, top, w, h)
+            val leftFrac = (left.toFloat() / source.width.toFloat()).coerceIn(0f, 0.9f)
+            val rightFrac = (right.toFloat() / source.width.toFloat()).coerceIn(leftFrac + 0.1f, 1f)
+            Triple(bmp, leftFrac, rightFrac)
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun dispatchOcrToService() {
+    private fun dispatchOcrToService(cropLeftFrac: Float, cropRightFrac: Float) {
         val serviceIntent = Intent(this, ScreenReaderService::class.java).apply {
             action = ScreenReaderService.ACTION_OCR_AND_READ
             putExtra(ScreenReaderService.EXTRA_APPEND_MODE, appendMode)
+            putExtra(ScreenReaderService.EXTRA_CROP_LEFT_FRAC, cropLeftFrac)
+            putExtra(ScreenReaderService.EXTRA_CROP_RIGHT_FRAC, cropRightFrac)
         }
         ContextCompat.startForegroundService(this, serviceIntent)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        ScreenReaderService.isSelectingRegion = false
         if (!handedOffToService) {
             TransientFrameBuffer.clear()
         }

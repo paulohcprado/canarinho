@@ -105,12 +105,71 @@ object ScreenTextMerger {
     }
 
     /**
-     * Splits text into natural TTS sentence chunks (<= [maxChars]) so Pause/Resume,
-     * speed changes, and live progress indicators respond promptly.
+     * Reflows OCR line breaks into smooth natural paragraphs so TTS does not pause choppily
+     * at visual screen line wraps while preserving real paragraph breaks, headings, and bullets.
      */
-    fun splitIntoTtsChunks(text: String, maxChars: Int = 240): List<String> {
-        val cleaned = text
+    fun reflowOcrParagraphs(text: String): String {
+        val rawLines = text
             .replace(Regex("""\r\n?"""), "\n")
+            .lines()
+            .map { it.replace(Regex("""[ \t]+"""), " ").trim() }
+
+        val result = StringBuilder()
+        var currentPara = StringBuilder()
+
+        fun flushPara() {
+            if (currentPara.isNotEmpty()) {
+                if (result.isNotEmpty()) result.append('\n')
+                result.append(currentPara.toString().trim())
+                currentPara = StringBuilder()
+            }
+        }
+
+        for (line in rawLines) {
+            if (line.isEmpty()) {
+                flushPara()
+                continue
+            }
+            val startsBullet = line.startsWith("•") ||
+                line.startsWith("- ") ||
+                line.startsWith("* ") ||
+                Regex("""^\d+[.)]\s+""").containsMatchIn(line)
+
+            if (startsBullet && currentPara.isNotEmpty()) {
+                flushPara()
+            }
+
+            if (currentPara.isEmpty()) {
+                currentPara.append(line)
+            } else {
+                val prev = currentPara.toString().trimEnd()
+                val endsSentence = prev.isNotEmpty() && prev.last() in charArrayOf('.', '!', '?', ':', ';')
+                val endsHyphen = prev.length >= 3 && prev.endsWith("-") && !prev.endsWith(" -")
+                when {
+                    endsHyphen -> {
+                        currentPara.setLength(prev.length - 1)
+                        currentPara.append(line)
+                    }
+                    endsSentence -> {
+                        // Keep as sentence boundary within paragraph (single space so TTS uses natural comma/period rhythm)
+                        currentPara.append(' ').append(line)
+                    }
+                    else -> {
+                        currentPara.append(' ').append(line)
+                    }
+                }
+            }
+        }
+        flushPara()
+        return result.toString().trim()
+    }
+
+    /**
+     * Splits text into natural TTS sentence chunks (<= [maxChars]) so Pause/Resume,
+     * speed changes, and live progress indicators respond promptly without choppy line-wrap pauses.
+     */
+    fun splitIntoTtsChunks(text: String, maxChars: Int = 260): List<String> {
+        val cleaned = reflowOcrParagraphs(text)
             .replace(Regex("""[ \t]+"""), " ")
             .replace(Regex("""\n{2,}"""), "\n")
             .trim()

@@ -44,6 +44,7 @@ import org.canarinho.voice.ai.TextRefinerEngine
 import org.canarinho.voice.ai.WhisperEngine
 import org.canarinho.voice.ml.AdaptiveAccelerator
 import org.canarinho.voice.ml.AdaptiveCrypto
+import org.canarinho.voice.reader.ScreenReaderService
 import org.canarinho.voice.service.FloatingPillService
 import org.canarinho.voice.util.AppLocaleManager
 import org.canarinho.voice.util.HardwareProfiler
@@ -105,6 +106,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchAdaptiveMl: SwitchMaterial
     private lateinit var txtAdaptiveStats: TextView
     private lateinit var spinnerAdaptiveMaxMb: Spinner
+    private lateinit var switchScreenReader: SwitchMaterial
+    private lateinit var txtScreenReaderStatus: TextView
     private lateinit var txtPillStatus: TextView
     private lateinit var txtHomeSummary: TextView
     private lateinit var txtLastTranscriptHeader: TextView
@@ -462,6 +465,23 @@ class MainActivity : AppCompatActivity() {
             showClearAdaptiveDbDialog()
         }
         refreshAdaptiveStatsUi()
+
+        // Leitor de Tela Offline (Opcional)
+        switchScreenReader = findViewById(R.id.switch_screen_reader)
+        txtScreenReaderStatus = findViewById(R.id.txt_screen_reader_status)
+        val initialReaderEnabled = CanarinhoEngineManager.isScreenReaderEnabled(this)
+        switchScreenReader.isChecked = initialReaderEnabled
+        refreshScreenReaderStatusUi(initialReaderEnabled)
+        switchScreenReader.setOnCheckedChangeListener { _, isChecked ->
+            CanarinhoEngineManager.setScreenReaderEnabled(this, isChecked)
+            refreshScreenReaderStatusUi(isChecked)
+            if (!isChecked) {
+                try {
+                    stopService(Intent(this, ScreenReaderService::class.java))
+                } catch (_: Exception) {
+                }
+            }
+        }
 
         // Idioma do ditado
         spinnerLang = findViewById(R.id.spinner_language)
@@ -851,6 +871,13 @@ class MainActivity : AppCompatActivity() {
         if (!hasPendingWifiQueue()) {
             unregisterWifiWatcher()
         }
+    }
+
+    private fun refreshScreenReaderStatusUi(enabled: Boolean = CanarinhoEngineManager.isScreenReaderEnabled(this)) {
+        if (!::txtScreenReaderStatus.isInitialized) return
+        txtScreenReaderStatus.text = getString(
+            if (enabled) R.string.screen_reader_status_on else R.string.screen_reader_status_off
+        )
     }
 
     private fun refreshAdaptiveStatsUi() {

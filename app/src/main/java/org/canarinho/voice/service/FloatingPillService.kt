@@ -39,6 +39,7 @@ import org.canarinho.voice.R
 import org.canarinho.voice.ai.CanarinhoEngineManager
 import org.canarinho.voice.audio.PcmAudioRecorder
 import org.canarinho.voice.reader.ScreenCapturePermissionActivity
+import org.canarinho.voice.reader.ScreenReaderService
 import org.canarinho.voice.ui.EqualizerView
 import org.canarinho.voice.ui.ProcessingProgressView
 import org.canarinho.voice.util.AppLocaleManager
@@ -291,12 +292,21 @@ class FloatingPillService : Service() {
 
     private fun launchScreenReaderCapture() {
         if (isRecording || isProcessing) return
+        if (!CanarinhoEngineManager.isScreenReaderEnabled(this)) return
         vibrate(30)
         hideResultChip()
-        val intent = Intent(this, ScreenCapturePermissionActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (ScreenReaderService.hasActiveProjection) {
+            val reuseIntent = Intent(this, ScreenReaderService::class.java).apply {
+                action = ScreenReaderService.ACTION_CAPTURE_CONTINUATION
+                putExtra(ScreenReaderService.EXTRA_APPEND_MODE, false)
+            }
+            startService(reuseIntent)
+        } else {
+            val intent = Intent(this, ScreenCapturePermissionActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
         }
-        startActivity(intent)
     }
 
     private fun dismissPillFromDrag() {
@@ -585,11 +595,20 @@ class FloatingPillService : Service() {
                     hoveringDismiss = false
 
                     longPressJob?.cancel()
+                    val screenReaderEnabled = CanarinhoEngineManager.isScreenReaderEnabled(this)
                     longPressJob = serviceScope.launch {
-                        delay(650)
-                        if (!isDragging) {
-                            longPressTriggered = true
-                            onLongPress()
+                        if (screenReaderEnabled) {
+                            delay(650)
+                            if (!isDragging) {
+                                longPressTriggered = true
+                                onLongPress()
+                            }
+                        } else {
+                            delay(300)
+                            if (!isDragging && !isRecording && !isProcessing) {
+                                vibrate(18)
+                                showDismissZone()
+                            }
                         }
                     }
                     true
