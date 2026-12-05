@@ -40,7 +40,7 @@
 
     <string name="switch_floating_pill">Floating Pill Button (On-Demand)</string>
     <string name="switch_auto_start_boot">Auto-start after reboot (1-minute delay)</string>
-    <string name="pill_status_active">Active on screen • automatically copies to clipboard and shows a \'Send\' shortcut. Hold the pill for 1s or tap the Quick Settings tile to hide.</string>
+    <string name="pill_status_active">Active on screen • tap to dictate, hold to read the screen aloud (offline OCR + TTS), and drag to the bottom ✕ (or use Quick Settings) to hide.</string>
     <string name="pill_status_hidden">Hidden • turn it on here or via the \'Canarinho Pill\' Quick Settings tile whenever you want to dictate.</string>
 
     <string name="last_transcript_header">Last Transcription</string>
@@ -174,7 +174,7 @@
     <string name="faq_q1">Why does Canarinho never block banking, crypto, or corporate apps?</string>
     <string name="faq_a1">Because we completely removed Accessibility permission (BIND_ACCESSIBILITY_SERVICE) and broad storage access. Canarinho follows Privacy by Design: it never reads your screen, never intercepts passwords, and coexists safely with banking apps, financial/crypto wallets, corporate email/collaboration suites, and any personal app.</string>
     <string name="faq_q2">How do I quickly hide and re-enable the floating button?</string>
-    <string name="faq_a2">• To hide: hold the floating pill still for ~1 second, tap its notification, or toggle the \'Canarinho Pill\' Quick Settings tile.\n• To show again: tap the \'Canarinho Pill\' Quick Settings tile or enable it on the Home tab.\n• After rebooting your phone, Canarinho can automatically reopen after 1 minute (if enabled).</string>
+    <string name="faq_a2">• To read the screen aloud: hold the pill (~0.7s) to select a region (or full screen) and tap \'+ Next screen\' after scrolling, or share text/long scrolling screenshots to \'Read with Canarinho\'.\n• To hide the pill: drag it to the ✕ target at the bottom, tap its notification, or toggle \'Canarinho Pill\' in Quick Settings.\n• To show again: tap the Quick Settings tile or enable it on the Home tab.</string>
     <string name="faq_q3">Do long recordings (over 1 minute) work without cutting off?</string>
     <string name="faq_a3" formatted="false">Yes! Audio is automatically split at natural speech pauses into chunks of up to 26 seconds and stitched seamlessly without repeated words, showing live progress from 0% to 100% on the golden ring.</string>
     <string name="faq_q4">Which model should I choose (Turbo, Small, or AI Refiner)?</string>
@@ -242,4 +242,28 @@
     <string name="ime_btn_keyboard">⌨ Keyboard</string>
     <string name="ime_btn_space">Space</string>
     <string name="ime_btn_send">↵ Send</string>
+
+    <!-- Offline Screen Reader (OCR + TTS + Share) -->
+    <string name="read_aloud_action_label">Read with Canarinho</string>
+    <string name="cd_captured_screen">Captured screen for text selection</string>
+    <string name="reader_select_instruction">Drag to select text or tap Full Screen</string>
+    <string name="reader_btn_full_screen">Full Screen</string>
+    <string name="reader_btn_read_selection">Read Selection</string>
+    <string name="reader_notification_channel">Canarinho Offline Screen Reader</string>
+    <string name="reader_notification_title">Canarinho reading aloud</string>
+    <string name="reader_notification_text" formatted="false">100% offline processing • tap Stop to close</string>
+    <string name="reader_btn_stop">Stop</string>
+    <string name="reader_status_reading_default">📖 Canarinho Offline Reader</string>
+    <string name="reader_status_extracting">🔍 Extracting text offline...</string>
+    <string name="reader_status_playing">🔊 Reading • part %1$d/%2$d</string>
+    <string name="reader_status_paused">⏸ Paused • part %1$d/%2$d</string>
+    <string name="reader_status_finished">✓ Finished reading (%1$d parts)</string>
+    <string name="reader_btn_pause">⏸ Pause</string>
+    <string name="reader_btn_play">▶ Play</string>
+    <string name="reader_btn_next_screen">+ Next screen</string>
+    <string name="reader_toast_permission_denied">Screen capture cancelled.</string>
+    <string name="reader_toast_capture_failed">Could not capture screen (protected apps block capture).</string>
+    <string name="reader_toast_no_text">No readable text found.</string>
+    <string name="reader_toast_continuation_added">Continuation added to reading queue!</string>
+    <string name="reader_toast_continuation_duplicate">This passage was already read. Scroll further to continue.</string>
 </resources>

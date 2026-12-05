@@ -39,13 +39,14 @@ Não somos contra a Inteligência Artificial — nós mesmos utilizamos modelos 
 - **O que NUNCA grava:** nenhum arquivo de áudio, gravação de voz, senha, identificador de conta ou telemetria externa.
 - **Controle total do usuário:** possui chave **Liga/Desliga**, **limite máximo configurável** (`2 MB` a `50 MB`) com poda automática LFU + decaimento temporal + `VACUUM`, botão **Limpar Base Local** e exclusão obrigatória de backups em nuvem (`allowBackup="false"`, `data_extraction_rules.xml`).
 - **Backup criptografado sob demanda (`.canarinhodb`):** usa **AES-256-GCM + PBKDF2-HMAC-SHA256 (100.000 iterações)** com senha definida por você e *salt*/IV aleatórios via Storage Access Framework (zero permissão de armazenamento).
-- **Verificação automatizada:** 23 **testes unitários e integrados** (incluindo SQLite real via Robolectric) validam a criptografia, a poda sob limite, o botão liga/desliga e os guardrails de privacidade em todo Pull Request no GitHub Actions.
+- **Verificação automatizada:** 28 **testes unitários e integrados** (incluindo SQLite real via Robolectric e deduplicação de leitura de tela) validam a criptografia, a poda sob limite, o botão liga/desliga e os guardrails de privacidade em todo Pull Request no GitHub Actions.
 
 ### Permissões do Android e finalidade exata
 
 - `RECORD_AUDIO`: captura a voz apenas enquanto você inicia a gravação.
 - `SYSTEM_ALERT_WINDOW`: exibe o botão flutuante sob demanda sem ler conteúdo de outros apps.
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MICROPHONE`: mantém a captura de áudio funcional no Android 11+ com notificação transparente enquanto a pílula está ativa.
+- `FOREGROUND_SERVICE_MEDIA_PROJECTION` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`: usados **apenas sob demanda** quando você segura a pílula para ler a tela (captura pontual de 1 frame em RAM via consentimento do sistema, respeitando `FLAG_SECURE` de apps bancários e apagando o frame imediatamente após o OCR offline) ou ao ouvir textos/prints compartilhados em voz alta.
 - `INTERNET`: usada **exclusivamente via HTTPS** quando você escolhe baixar modelos abertos do Hugging Face. Nenhum dado pessoal ou áudio é enviado.
 - `ACCESS_NETWORK_STATE`: permissão normal usada **exclusivamente** para detectar se o aparelho está em Wi-Fi ilimitado ou dados móveis antes de baixar modelos, permitindo o aviso em 2 confirmações e a fila automática de espera por Wi-Fi.
 - `RECEIVE_BOOT_COMPLETED`: usada apenas quando você mantém ativa a opção de iniciar a pílula 1 minuto após reiniciar o aparelho.
@@ -84,13 +85,14 @@ Canarinho was born from refusing to pay monthly subscriptions for apps that cons
 - **What is NEVER stored:** zero audio files, zero voice recordings, zero credentials, and zero telemetry.
 - **Full user control:** dedicated **ON/OFF toggle**, configurable **max DB size** (`2 MB` – `50 MB`) with automatic LFU + time-decay pruning + `VACUUM`, **Clear Local Database** button, and mandatory exclusion from cloud backups (`allowBackup="false"`, `data_extraction_rules.xml`).
 - **On-demand encrypted backup (`.canarinhodb`):** authenticated **AES-256-GCM + PBKDF2-HMAC-SHA256 (100,000 iterations)** with random salt/IV via Android SAF (zero storage permissions).
-- **Automated verification:** 23 **unit and integration tests** (including real SQLite via Robolectric) continuously verify encryption, bounded LFU pruning, ON/OFF isolation, and manifest privacy guardrails on every Pull Request in GitHub Actions.
+- **Automated verification:** 28 **unit and integration tests** (including real SQLite via Robolectric and scroll-overlap deduplication) continuously verify encryption, bounded LFU pruning, ON/OFF isolation, and manifest privacy guardrails on every Pull Request in GitHub Actions.
 
 ### Android Permissions Explained
 
 - `RECORD_AUDIO`: captures audio strictly while you are recording.
 - `SYSTEM_ALERT_WINDOW`: renders the on-demand floating pill without reading content from any other app.
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MICROPHONE`: keeps microphone recording reliable on Android 11+ with a visible notification while the pill is active.
+- `FOREGROUND_SERVICE_MEDIA_PROJECTION` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`: used **strictly on demand** when you hold the pill to read the screen aloud (one-frame RAM-only capture via Android's consent dialog, automatically respecting banking `FLAG_SECURE` and wiping the frame right after offline OCR) or when listening to shared text/scrolling screenshots.
 - `INTERNET`: used **solely over HTTPS** when you explicitly download open-source models from Hugging Face. No audio or personal data is ever transmitted.
 - `ACCESS_NETWORK_STATE`: normal permission used **strictly** to check unmetered Wi-Fi vs. cellular/metered networks before downloading models, powering the 2-step mobile data warning and Wait-for-Wi-Fi queue.
 - `RECEIVE_BOOT_COMPLETED`: used only if you keep the 1-minute post-reboot auto-start toggle enabled.

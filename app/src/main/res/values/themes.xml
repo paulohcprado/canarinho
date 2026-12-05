@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Canarinho.Translucent" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
+    <style name="Theme.Canarinho.FullscreenOverlay" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">#EE0E1018</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
