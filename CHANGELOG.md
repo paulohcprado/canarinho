@@ -6,6 +6,19 @@
 
 ## 🇧🇷 Português
 
+### [0.14-alpha] — Pré-release (2026-12-14 • `versionCode 13`)
+
+#### Adicionado & Melhorado
+- **🎙️ Novo Motor Recomendado STT (`Parakeet TDT 0.6B v3` + Hotwords, `ParakeetEngine.kt`):**
+  - Arquitetura *FastConformer-TDT* INT8 (~640 MB) via `sherpa-onnx` (**~40% mais rápida e ~29% mais assertiva** em fala real PT-BR), com injeção nativa das *Palavras Personalizadas* direto no decodificador (`modified_beam_search` + `bpe.vocab`). *Whisper Small/Turbo permanecem como alternativa.*
+- **🧠 Novos Modelos Recomendados de Contexto (`Gemma 4 E2B` & `Gemma 4 E4B`):**
+  - Suporte às variantes móveis `Gemma 4 E2B` (~1,9 GB, 8 GB+ RAM — **~30% mais rápido e ~23% mais assertivo**) e `Gemma 4 E4B` (~2,8 GB, 12 GB+ RAM) via `tasks-genai:0.10.35`, mantendo `Qwen 2.5 (0.5B/1.5B)` como alternativa leve.
+- **✍️ Prompt "Estilo Wispr" + Limpeza Determinística (`TextRefinerEngine.kt`):**
+  - Autocorreções faladas (*"terça, não, quarta"*), formatação de valores/horas/datas (`R$ 6.000`, `15h`, `12/11`), listas faladas, blindagem anti-execução de pedidos ditados e comandos de voz em 0 ms (*"nova linha"*, *"novo parágrafo"*, *"ponto final"*, *"ponto de interrogação"*).
+- **🎧 Microfone Anti-Atraso Bluetooth & Histórico Local (`DictationHistoryStore.kt`):**
+  - Opção para fixar `AudioDeviceInfo.TYPE_BUILTIN_MIC` em `PcmAudioRecorder.kt` + histórico local opcional (até 20 ditados com áudio PCM16 em `filesDir`, favoritos ★ e **Re-transcrever com outro modelo**).
+- **🧪 +7 Testes Unitários (`38` testes totais no CI):** novos testes em `TextRefinerEngineTest` e `ParakeetAndHistoryTest`.
+
 ### [0.13-alpha] — Pré-release (2026-12-05 • `versionCode 12`)
 
 #### Adicionado
@@ -60,6 +73,19 @@
 ---
 
 ## 🇺🇸 English
+
+### [0.14-alpha] — Pre-release (2026-12-14 • `versionCode 13`)
+
+#### Added & Improved
+- **🎙️ New Recommended STT Engine (`Parakeet TDT 0.6B v3` + Hotwords, `ParakeetEngine.kt`):**
+  - FastConformer-TDT INT8 (~640 MB) via `sherpa-onnx` (**~40% faster & ~29% fewer errors** on real speech), feeding Personal Vocabulary hotwords directly into `modified_beam_search` + `bpe.vocab`. *Whisper Small/Turbo remain available as fallback.*
+- **🧠 New Recommended Contextual Refiners (`Gemma 4 E2B` & `Gemma 4 E4B`):**
+  - Added `Gemma 4 E2B` (~1.9 GB, 8 GB+ RAM — **~30% faster & ~23% more accurate**) and `Gemma 4 E4B` (~2.8 GB, 12 GB+ RAM) via `tasks-genai:0.10.35`, keeping `Qwen 2.5 (0.5B/1.5B)` as lightweight fallback.
+- **✍️ Smart Self-Correction Prompt & 0 ms Deterministic Cleanup (`TextRefinerEngine.kt`):**
+  - Handles spoken self-corrections, currency/time/dates, spoken lists, anti-command-execution guardrails, and zero-latency voice commands (*"new line"*, *"new paragraph"*, *"period"*).
+- **🎧 Anti-Bluetooth Lag Mic & Local Audio History (`DictationHistoryStore.kt`):**
+  - Toggle to prefer built-in microphone (`TYPE_BUILTIN_MIC`) + optional private history (up to 20 dictations with PCM16 audio in `filesDir`, ★ favorites, and 1-tap **Re-transcribe**).
+- **🧪 +7 Unit Tests (`38` total automated tests in CI):** added coverage in `TextRefinerEngineTest` and `ParakeetAndHistoryTest`.
 
 ### [0.13-alpha] — Pre-release (2026-12-05 • `versionCode 12`)
 

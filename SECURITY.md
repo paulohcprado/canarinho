@@ -14,8 +14,8 @@ A segurança e a privacidade (**Privacy by Design**) são pilares inegociáveis 
 
 | Versão | Suporte de Segurança |
 |---|---|
-| `0.13-alpha` (branch `main`) | ✅ Suportada |
-| `0.12-alpha` e anteriores | ❌ Não suportadas |
+| `0.14-alpha` (branch `main`) | ✅ Suportada |
+| `0.13-alpha` e anteriores | ❌ Não suportadas |
 
 ### Como relatar uma vulnerabilidade
 
@@ -43,7 +43,7 @@ A segurança e a privacidade (**Privacy by Design**) são pilares inegociáveis 
 - **Zero telemetria e zero envio de áudio:** o microfone é processado exclusivamente em memória RAM local e descartado após a transcrição.
 - **Banco Adaptativo Local Criptografável:** o banco SQLite `canarinho_adaptive_ml.db` guarda apenas padrões de texto e métricas numéricas (nunca áudio), fica excluído de backups em nuvem (`allowBackup="false"`), pode ser desligado ou limpo a qualquer momento, e exportações `.canarinhodb` usam **AES-256-GCM + PBKDF2-HMAC-SHA256 (100.000 iterações)** com *salt* e IV aleatórios.
 - **Leitor de Tela em RAM (`v0.13-alpha`):** capturas sob demanda via `MediaProjection` respeitam `FLAG_SECURE` do Android (apps bancários/senhas permanecem bloqueados), nunca são salvas em disco e são apagadas da RAM (`TransientFrameBuffer.clear()`) logo após o OCR 100% offline.
-- **Verificação Contínua (DevSecOps):** CodeQL SAST (`java-kotlin`), Android CI com **31 testes unitários/integrados**, `lintDebug` (0 erros) e guardrails automáticos de manifesto, Dependabot Alerts/Updates e Secret Scanning ativos na aba **Security**.
+- **Verificação Contínua (DevSecOps):** CodeQL SAST (`java-kotlin`), Android CI com **38 testes unitários/integrados**, `lintDebug` (0 erros) e guardrails automáticos de manifesto, Dependabot Alerts/Updates e Secret Scanning ativos na aba **Security**.
 - **Assinatura de Release verificável (`v2`/`v3`):** todos os APKs oficiais são publicados apenas na aba [Releases](https://github.com/paulohcprado/canarinho/releases) deste repositório.
 
 ---
@@ -58,8 +58,8 @@ Security and **Privacy by Design** are non-negotiable foundations of **Canarinho
 
 | Version | Security Support |
 |---|---|
-| `0.13-alpha` (`main` branch) | ✅ Supported |
-| `0.12-alpha` and older | ❌ Not supported |
+| `0.14-alpha` (`main` branch) | ✅ Supported |
+| `0.13-alpha` and older | ❌ Not supported |
 
 ### Reporting a Vulnerability
 

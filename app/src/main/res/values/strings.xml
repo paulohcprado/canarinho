@@ -177,10 +177,10 @@
     <string name="faq_a2">• Para ler a tela em voz alta: segure a pílula (~0,7s) para selecionar a área desejada (ou tela inteira) e use \'+ Próx. tela\' para continuar lendo após rolar, ou compartilhe textos/prints longos para \'Ouvir no Canarinho\'.\n• Para ocultar a pílula: arraste-a até o ✕ na base da tela, toque na notificação ou desligue em \'Pílula Canarinho\' nas Configurações Rápidas.\n• Para reativar: toque em \'Pílula Canarinho\' nas Configurações Rápidas ou na aba Início.</string>
     <string name="faq_q3">Falas longas (acima de 1 minuto) funcionam sem cortar?</string>
     <string name="faq_a3" formatted="false">Sim! O áudio é dividido automaticamente em blocos de até 26 segundos nas pausas naturais da sua fala e reunido sem repetir palavras, mostrando o progresso de 0% a 100% no anel dourado.</string>
-    <string name="faq_q4">Qual modelo escolher (Turbo, Small ou Corretor IA)?</string>
-    <string name="faq_a4">• Whisper Turbo INT8: recomendado para máxima fidelidade e pontuação.\n• Whisper Small INT8: mais leve e rápido, bom para comandos curtos ou aparelhos com menos RAM.\n• Corretor Contextual (Qwen 2.5): opcional e determinístico com trava de fidelidade — corrige concordância, acentos e termos do seu Contexto Pessoal sem alterar o sentido.</string>
-    <string name="faq_q5">Meus áudios ou textos vão para algum servidor?</string>
-    <string name="faq_a5">Nunca. A internet (somente HTTPS, com aviso duplo caso você esteja nos dados móveis) é usada exclusivamente quando você baixa modelos públicos de IA (Hugging Face). O backup em nuvem do Android fica desativado por padrão e todo áudio é processado em RAM local e descartado logo após transcrever.</string>
+    <string name="faq_q4">Qual modelo escolher (Parakeet, Turbo, Small ou Corretor IA)?</string>
+    <string name="faq_a4" formatted="false">• ★ Recomendado (Voz/STT): Parakeet TDT 0.6B v3 (~40% mais rápido e ~29% menos erros em fala real PT-BR + Hotwords de Palavras Personalizadas). Use Whisper Turbo ou Small apenas se o Parakeet não funcionar no aparelho.\n• ★ Recomendado (Corretor IA): Gemma 4 E2B (8 GB+ RAM, ~30% mais rápido e ~23% mais assertivo no contexto) ou Gemma 4 E4B (12 GB+ RAM). Use Qwen 2.5 (0.5B/1.5B) apenas se o Gemma 4 não carregar no seu dispositivo.\n• Novo no Corretor &amp; Limpeza: autocorreções faladas (\"terça, não, quarta\"), valores/datas/horas (R$ 6.000, 15h, 12/11), listas faladas e comandos de voz (\"nova linha\", \"ponto final\").</string>
+    <string name="faq_q5">Meus áudios, histórico ou textos vão para algum servidor?</string>
+    <string name="faq_a5">Nunca. A internet (somente HTTPS, com aviso duplo nos dados móveis) é usada exclusivamente quando você baixa modelos públicos (Hugging Face). O backup em nuvem do Android fica desativado. O histórico opcional com áudio (até 20 ditados) para re-transcrever fica exclusivamente na pasta privada do aparelho e pode ser apagado em 1 clique.</string>
     <string name="support_card_title">Suporte, Bugs e Sugestões (GitHub)</string>
     <string name="support_card_body">Encontrou um problema, tem uma dúvida técnica ou quer sugerir uma melhoria? Todo o suporte é aberto e transparente pelo GitHub Issues.</string>
     <string name="btn_support_issues">Abrir Suporte / GitHub Issues</string>
@@ -192,7 +192,7 @@
     <string name="about_screen_title">Sobre o Canarinho</string>
     <string name="about_version_format">Versão %1$s • Licença MIT • Código Aberto</string>
     <string name="about_story_title">A História de um Inconformado: o que faz e o porquê</string>
-    <string name="about_story_body" formatted="false">O Canarinho nasceu da inconformidade diante de uma dor real: ter que pagar mensalmente por ferramentas que rastreiam o usuário o tempo todo, escutam sua voz continuamente, usam suas falas para enriquecer bases de dados externas e ainda cortam o acesso assim que a assinatura deixa de ser renovada.\n\nA Inteligência Artificial não é a vilã — o que define o impacto dela é como ela é usada. O próprio Canarinho utiliza IA moderna e aberta (Whisper INT8 via Sherpa-ONNX e Qwen 2.5 opcional via MediaPipe), mas rodando 100% localmente no seu aparelho, a serviço exclusivamente do usuário e sem comprometer aplicativos bancários, carteiras financeiras/cripto ou sistemas corporativos de trabalho.</string>
+    <string name="about_story_body" formatted="false">O Canarinho nasceu da inconformidade diante de uma dor real: ter que pagar mensalmente por ferramentas que rastreiam o usuário o tempo todo, escutam sua voz continuamente, usam suas falas para enriquecer bases de dados externas e ainda cortam o acesso assim que a assinatura deixa de ser renovada.\n\nA Inteligência Artificial não é a vilã — o que define o impacto dela é como ela é usada. O próprio Canarinho utiliza a stack local mais moderna e aberta (Parakeet TDT 0.6B v3 com Hotwords + Whisper INT8 via Sherpa-ONNX, Gemma 4 E2B/E4B e Qwen 2.5 via MediaPipe, além de ML Adaptativo local e leitor de tela OCR+TTS), rodando 100% no seu aparelho sem comprometer aplicativos bancários, carteiras cripto ou sistemas corporativos.</string>
     <string name="about_pbd_title">Nossa Cultura e Vanguarda: Privacy by Design</string>
     <string name="about_pbd_quote">Acreditamos que nenhuma aplicação de alto desempenho deveria estar acima da segurança. Essa é nossa cultura e nossa vanguarda.</string>
     <string name="about_pbd_body" formatted="false">Privacy by Design (\"privacidade desde a concepção\"), conceito criado nos anos 1990 por Ann Cavoukian e base da LGPD (Brasil) e do GDPR (Europa), guia cada linha do Canarinho nos seus 7 princípios:\n\n1. Proativo e não reativo: removemos Acessibilidade, backup em nuvem e armazenamento amplo antes de gerar risco a apps bancários, financeiros ou corporativos.\n2. Privacidade como padrão (Privacy by Default): funciona 100% offline sem exigir ajustes.\n3. Privacidade incorporada ao design: a inferência local faz parte do núcleo do app.\n4. Funcionalidade total (soma positiva): alta precisão em voz sem abrir mão da segurança.\n5. Segurança de ponta a ponta: áudio processado apenas em RAM e descartado logo em seguida, com tráfego estritamente HTTPS.\n6. Visibilidade e transparência: código aberto, auditável e verificado via CodeQL no GitHub.\n7. Respeito pela privacidade do usuário: você controla idioma, microfone, pílula e modelos.</string>
@@ -281,4 +281,28 @@
     <string name="screen_reader_desc" formatted="false">Extrai texto da tela 100% offline (OCR local + voz offline) sem AccessibilityService (compatível com apps de banco). Para fechar a pílula a qualquer momento, arraste até o botão ✕ na parte inferior.</string>
     <string name="screen_reader_status_on">✅ Ativado • Segure a pílula parada para ler a tela; arraste até o ✕ embaixo para fechar.</string>
     <string name="screen_reader_status_off">⏸ Desativado • Segure ou arraste a pílula até o ✕ embaixo para fechar.</string>
+
+    <!-- Upgrades locais (Parakeet TDT, Gemma 4 E2B/E4B, Microfone Anti-Bluetooth, Histórico) -->
+    <string name="rb_parakeet_tdt" formatted="false">★ Recomendado: Parakeet TDT 0.6B v3 (~40% mais rápido e ~29% mais assertivo em PT-BR + Hotwords • ~640 MB) — use outros só se falhar</string>
+    <string name="summary_mode_parakeet">Parakeet TDT 0.6B v3 (Recomendado)</string>
+    <string name="rb_refiner_gemma4_e2b" formatted="false">★ Recomendado (8 GB+ RAM): Gemma 4 E2B (~30% mais rápido e ~23% mais assertivo • ~1.9 GB) — use Qwen só se falhar</string>
+    <string name="rb_refiner_gemma4_e4b">Gemma 4 E4B — Flagship Máximo (12 GB+ RAM • ~2.8 GB)</string>
+    <string name="section_audio_history">Microfone &amp; Histórico Local</string>
+    <string name="switch_prefer_builtin_mic_label">Preferir microfone do celular (evita atraso de fone Bluetooth)</string>
+    <string name="prefer_builtin_mic_desc">Fones Bluetooth podem atrasar 1–2s e reduzir a clareza da voz. Ative para gravar sempre pelo microfone embutido do aparelho.</string>
+    <string name="switch_history_enabled_label">Salvar histórico local com áudio (até 20 ditados) para re-transcrever</string>
+    <string name="btn_history_retranscribe">Histórico / Re-transcrever</string>
+    <string name="history_dialog_title">Histórico Local de Ditados</string>
+    <string name="history_dialog_empty">Nenhum ditado salvo ainda. Novos ditados aparecerão aqui com opção de re-transcrever.</string>
+    <string name="history_action_copy">Copiar texto</string>
+    <string name="history_action_star">★ Favoritar (não apagar)</string>
+    <string name="history_action_unstar">☆ Remover favorito</string>
+    <string name="history_action_retranscribe">🔄 Re-transcrever com outro modelo</string>
+    <string name="history_btn_clear">Limpar histórico</string>
+    <string name="history_toast_cleared">Histórico local e áudios temporários apagados.</string>
+    <string name="history_retranscribe_title">Escolha o modelo local para re-transcrever</string>
+    <string name="history_retranscribe_no_audio">Este item não possui áudio salvo para re-transcrever.</string>
+    <string name="history_retranscribe_no_models">Nenhum modelo STT instalado no aparelho.</string>
+    <string name="history_retranscribe_running">Re-transcrevendo com %1$s...</string>
+    <string name="history_retranscribe_done">Re-transcrição concluída com %1$s!</string>
 </resources>

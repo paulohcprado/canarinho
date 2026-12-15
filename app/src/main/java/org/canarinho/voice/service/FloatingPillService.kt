@@ -406,7 +406,11 @@ class FloatingPillService : Service() {
             btnMic.visibility = View.GONE
             eqView.visibility = View.VISIBLE
             eqView.startAnimation()
-            recorder.start(serviceScope)
+            recorder.start(
+                scope = serviceScope,
+                context = this,
+                preferBuiltinMic = CanarinhoEngineManager.isPreferBuiltinMicEnabled(this)
+            )
 
             eqFeedJob?.cancel()
             eqFeedJob = serviceScope.launch {

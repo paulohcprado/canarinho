@@ -3,6 +3,7 @@ package org.canarinho.voice.ai
 import android.content.Context
 import android.os.Process
 import android.util.Log
+import org.canarinho.voice.audio.DictationHistoryStore
 import org.canarinho.voice.ml.AdaptiveAccelerator
 import org.canarinho.voice.util.HardwareProfiler
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,18 @@ object CanarinhoEngineManager {
     const val KEY_CUSTOM_CONTEXT = "custom_context"
     const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
     const val KEY_SCREEN_READER_ENABLED = "screen_reader_enabled"
+    const val KEY_PREFER_BUILTIN_MIC = "prefer_builtin_mic"
+
+    fun isPreferBuiltinMicEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PREFER_BUILTIN_MIC, false)
+
+    fun setPreferBuiltinMicEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_PREFER_BUILTIN_MIC, enabled)
+            .apply()
+    }
 
     fun isScreenReaderEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -39,7 +52,18 @@ object CanarinhoEngineManager {
 
     const val MODEL_SMALL = "small"
     const val MODEL_TURBO = "turbo"
+    const val MODEL_PARAKEET = "parakeet"
     const val MODEL_AUTO = "auto"
+
+    private sealed class SttBackend {
+        data class Whisper(val engine: WhisperEngine) : SttBackend()
+        data class Parakeet(val engine: ParakeetEngine) : SttBackend()
+
+        fun transcribe(samples: FloatArray, onProgress: ((Int) -> Unit)? = null): String = when (this) {
+            is Whisper -> engine.transcribe(samples, onProgress)
+            is Parakeet -> engine.transcribe(samples, onProgress)
+        }
+    }
 
     data class TranscriptionResult(
         val text: String,
@@ -61,12 +85,13 @@ object CanarinhoEngineManager {
     private val mutex = Mutex()
     @Volatile private var smallEngine: WhisperEngine? = null
     @Volatile private var turboEngine: WhisperEngine? = null
+    @Volatile private var parakeetEngine: ParakeetEngine? = null
     @Volatile private var refinerEngine: TextRefinerEngine? = null
     @Volatile private var loadedMode: String? = null
     @Volatile private var loadedLanguageCode: String? = null
     @Volatile private var loadedThreads: Int = 0
 
-    fun isReady(): Boolean = smallEngine != null || turboEngine != null
+    fun isReady(): Boolean = smallEngine != null || turboEngine != null || parakeetEngine != null
 
     suspend fun getOrLoad(context: Context, forceReload: Boolean = false): LoadResult {
         val appContext = context.applicationContext
@@ -74,11 +99,16 @@ object CanarinhoEngineManager {
         val hw = HardwareProfiler.analyze(appContext)
         val requestedMode = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
         val langCode = prefs.getString("language_code", "pt") ?: "pt"
+        val customContext = prefs.getString(KEY_CUSTOM_CONTEXT, "") ?: ""
         val aiRefinerEnabled = prefs.getBoolean(KEY_AI_REFINER_ENABLED, true)
         val refinerVariant = prefs.getString(KEY_REFINER_VARIANT, TextRefinerEngine.REFINER_QWEN_05B)
             ?: TextRefinerEngine.REFINER_QWEN_05B
 
-        val targetModelForThreads = if (requestedMode == MODEL_SMALL) MODEL_SMALL else MODEL_TURBO
+        val targetModelForThreads = when (requestedMode) {
+            MODEL_SMALL -> MODEL_SMALL
+            MODEL_PARAKEET -> MODEL_PARAKEET
+            else -> MODEL_TURBO
+        }
         val chosenThreads = AdaptiveAccelerator.recommendThreads(
             context = appContext,
             modelType = targetModelForThreads,
@@ -90,6 +120,11 @@ object CanarinhoEngineManager {
         return mutex.withLock {
             val hasSmall = WhisperEngine.isModelInstalled(appContext, MODEL_SMALL)
             val hasTurbo = WhisperEngine.isModelInstalled(appContext, MODEL_TURBO)
+            val hasParakeet = ParakeetEngine.isModelInstalled(appContext)
+            val desiredHotwordsSig = ParakeetEngine.normalizeHotwordsForSignature(customContext)
+            val parakeetHotwordsMatch = requestedMode != MODEL_PARAKEET ||
+                (parakeetEngine != null && parakeetEngine?.hotwordsSignature == desiredHotwordsSig)
+
             val desiredRefinerPath = if (aiRefinerEnabled) {
                 TextRefinerEngine.resolveInstalledModelFile(appContext, refinerVariant)?.absolutePath ?: ""
             } else {
@@ -101,12 +136,13 @@ object CanarinhoEngineManager {
                 loadedMode == requestedMode &&
                 loadedLanguageCode == langCode &&
                 isReady() &&
+                parakeetHotwordsMatch &&
                 refinerMatches
             ) {
                 return@withLock LoadResult.Ready(requestedMode, langCode, loadedThreads)
             }
 
-            if (forceReload || loadedLanguageCode != langCode || loadedThreads != chosenThreads) {
+            if (forceReload || loadedLanguageCode != langCode || loadedThreads != chosenThreads || !parakeetHotwordsMatch) {
                 releaseWhisperEngines()
             }
 
@@ -114,12 +150,30 @@ object CanarinhoEngineManager {
                 try {
                     val smallRtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_SMALL, langCode, 0.16f)
                     val turboRtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_TURBO, langCode, 0.34f)
+                    val parakeetRtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_PARAKEET, langCode, 0.14f)
 
                     when (requestedMode) {
+                        MODEL_PARAKEET -> {
+                            if (!hasParakeet) return@withContext LoadResult.MissingModel(MODEL_PARAKEET)
+                            smallEngine?.release()
+                            smallEngine = null
+                            turboEngine?.release()
+                            turboEngine = null
+                            if (parakeetEngine == null) {
+                                parakeetEngine = ParakeetEngine(
+                                    context = appContext,
+                                    numThreads = chosenThreads,
+                                    initialRtf = parakeetRtf,
+                                    hotwordsText = customContext
+                                )
+                            }
+                        }
                         MODEL_SMALL -> {
                             if (!hasSmall) return@withContext LoadResult.MissingModel(MODEL_SMALL)
                             turboEngine?.release()
                             turboEngine = null
+                            parakeetEngine?.release()
+                            parakeetEngine = null
                             if (smallEngine == null) {
                                 smallEngine = WhisperEngine(appContext, MODEL_SMALL, chosenThreads, langCode, smallRtf)
                             }
@@ -128,20 +182,27 @@ object CanarinhoEngineManager {
                             if (!hasTurbo) return@withContext LoadResult.MissingModel(MODEL_TURBO)
                             smallEngine?.release()
                             smallEngine = null
+                            parakeetEngine?.release()
+                            parakeetEngine = null
                             if (turboEngine == null) {
                                 turboEngine = WhisperEngine(appContext, MODEL_TURBO, chosenThreads, langCode, turboRtf)
                             }
                         }
                         else -> {
-                            if (!hasSmall && !hasTurbo) {
+                            if (!hasSmall && !hasTurbo && !hasParakeet) {
                                 return@withContext LoadResult.MissingModel(MODEL_AUTO)
                             }
+                            parakeetEngine?.release()
+                            parakeetEngine = null
                             val canKeepBothInRam = hw.ramGb >= 8
                             if (hasSmall && smallEngine == null && (canKeepBothInRam || !hasTurbo)) {
                                 smallEngine = WhisperEngine(appContext, MODEL_SMALL, chosenThreads, langCode, smallRtf)
                             }
                             if (hasTurbo && turboEngine == null && (canKeepBothInRam || !hasSmall)) {
                                 turboEngine = WhisperEngine(appContext, MODEL_TURBO, chosenThreads, langCode, turboRtf)
+                            }
+                            if (!hasSmall && !hasTurbo && hasParakeet) {
+                                parakeetEngine = ParakeetEngine(appContext, chosenThreads, parakeetRtf, customContext)
                             }
                         }
                     }
@@ -206,35 +267,64 @@ object CanarinhoEngineManager {
 
     private suspend fun pickEngineForAudio(
         context: Context,
-        samples: FloatArray
-    ): Pair<WhisperEngine, String>? {
+        samples: FloatArray,
+        overrideModelType: String? = null
+    ): Pair<SttBackend, String>? {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val hw = HardwareProfiler.analyze(appContext)
-        val mode = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
+        val mode = overrideModelType ?: (prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel)
         val langCode = prefs.getString("language_code", "pt") ?: "pt"
+        val customContext = prefs.getString(KEY_CUSTOM_CONTEXT, "") ?: ""
 
-        if (!isReady() || loadedMode != mode || loadedLanguageCode != langCode) {
+        if (overrideModelType == null && (!isReady() || loadedMode != mode || loadedLanguageCode != langCode)) {
             if (getOrLoad(appContext, forceReload = false) !is LoadResult.Ready) {
                 return null
             }
         }
 
-        val activeThreads = loadedThreads.coerceAtLeast(2)
+        val activeThreads = loadedThreads.coerceAtLeast(hw.optimalThreads).coerceAtLeast(2)
 
         return mutex.withLock {
             when (mode) {
-                MODEL_SMALL -> smallEngine?.let { it to MODEL_SMALL }
-                MODEL_TURBO -> turboEngine?.let { it to MODEL_TURBO }
+                MODEL_PARAKEET -> {
+                    if (parakeetEngine == null && ParakeetEngine.isModelInstalled(appContext)) {
+                        withContext(Dispatchers.IO) {
+                            val rtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_PARAKEET, langCode, 0.14f)
+                            parakeetEngine = ParakeetEngine(appContext, activeThreads, rtf, customContext)
+                        }
+                    }
+                    parakeetEngine?.let { SttBackend.Parakeet(it) to MODEL_PARAKEET }
+                }
+                MODEL_SMALL -> {
+                    if (smallEngine == null && WhisperEngine.isModelInstalled(appContext, MODEL_SMALL)) {
+                        withContext(Dispatchers.IO) {
+                            val rtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_SMALL, langCode, 0.16f)
+                            smallEngine = WhisperEngine(appContext, MODEL_SMALL, activeThreads, langCode, rtf)
+                        }
+                    }
+                    smallEngine?.let { SttBackend.Whisper(it) to MODEL_SMALL }
+                }
+                MODEL_TURBO -> {
+                    if (turboEngine == null && WhisperEngine.isModelInstalled(appContext, MODEL_TURBO)) {
+                        withContext(Dispatchers.IO) {
+                            val rtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_TURBO, langCode, 0.34f)
+                            turboEngine = WhisperEngine(appContext, MODEL_TURBO, activeThreads, langCode, rtf)
+                        }
+                    }
+                    turboEngine?.let { SttBackend.Whisper(it) to MODEL_TURBO }
+                }
                 else -> {
                     val wantTurbo = shouldUseComplexModel(samples)
                     val hasSmall = WhisperEngine.isModelInstalled(appContext, MODEL_SMALL)
                     val hasTurbo = WhisperEngine.isModelInstalled(appContext, MODEL_TURBO)
+                    val hasParakeet = ParakeetEngine.isModelInstalled(appContext)
                     val targetModel = when {
                         wantTurbo && hasTurbo -> MODEL_TURBO
                         !wantTurbo && hasSmall -> MODEL_SMALL
                         hasTurbo -> MODEL_TURBO
                         hasSmall -> MODEL_SMALL
+                        hasParakeet -> MODEL_PARAKEET
                         else -> return@withLock null
                     }
 
@@ -256,12 +346,17 @@ object CanarinhoEngineManager {
                             val rtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_SMALL, langCode, 0.16f)
                             smallEngine = WhisperEngine(appContext, MODEL_SMALL, activeThreads, langCode, rtf)
                         }
+                    } else if (targetModel == MODEL_PARAKEET && parakeetEngine == null) {
+                        withContext(Dispatchers.IO) {
+                            val rtf = AdaptiveAccelerator.getLearnedRtf(appContext, MODEL_PARAKEET, langCode, 0.14f)
+                            parakeetEngine = ParakeetEngine(appContext, activeThreads, rtf, customContext)
+                        }
                     }
 
-                    if (targetModel == MODEL_TURBO) {
-                        turboEngine?.let { it to MODEL_TURBO }
-                    } else {
-                        smallEngine?.let { it to MODEL_SMALL }
+                    when (targetModel) {
+                        MODEL_TURBO -> turboEngine?.let { SttBackend.Whisper(it) to MODEL_TURBO }
+                        MODEL_PARAKEET -> parakeetEngine?.let { SttBackend.Parakeet(it) to MODEL_PARAKEET }
+                        else -> smallEngine?.let { SttBackend.Whisper(it) to MODEL_SMALL }
                     }
                 }
             }
@@ -272,6 +367,8 @@ object CanarinhoEngineManager {
         context: Context,
         samples: FloatArray,
         targetPackageName: String = "",
+        overrideModelType: String? = null,
+        saveToHistory: Boolean = true,
         onProgress: ((Int) -> Unit)? = null
     ): TranscriptionResult {
         onProgress?.invoke(2)
@@ -282,7 +379,7 @@ object CanarinhoEngineManager {
         val langCode = prefs.getString("language_code", "pt") ?: "pt"
         val durationSec = samples.size / 16000f
 
-        val picked = pickEngineForAudio(appContext, samples)
+        val picked = pickEngineForAudio(appContext, samples, overrideModelType)
             ?: return TranscriptionResult("", "", durationSec)
         val (engine, baseModelUsed) = picked
         val activeThreads = loadedThreads.coerceAtLeast(2)
@@ -370,6 +467,20 @@ object CanarinhoEngineManager {
                     llmAvailable && finalText.isNotBlank() -> "$baseModelUsed+ia"
                     else -> baseModelUsed
                 }
+                if (saveToHistory && finalText.isNotBlank()) {
+                    try {
+                        DictationHistoryStore.saveEntry(
+                            context = appContext,
+                            rawText = rawText,
+                            finalText = finalText,
+                            modelUsed = badge,
+                            durationSec = durationSec,
+                            samples = samples
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Non-fatal history save error: ${e.message}")
+                    }
+                }
                 TranscriptionResult(
                     text = finalText,
                     modelUsed = badge,
@@ -381,13 +492,55 @@ object CanarinhoEngineManager {
         }
     }
 
+    suspend fun retranscribeHistoryEntry(
+        context: Context,
+        entryId: String,
+        overrideModelType: String,
+        onProgress: ((Int) -> Unit)? = null
+    ): TranscriptionResult? {
+        val appContext = context.applicationContext
+        val samples = withContext(Dispatchers.IO) {
+            DictationHistoryStore.loadAudioSamples(appContext, entryId)
+        } ?: return null
+
+        val result = transcribeDetailed(
+            context = appContext,
+            samples = samples,
+            onProgress = onProgress,
+            overrideModelType = overrideModelType,
+            saveToHistory = false
+        )
+        if (result.text.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                DictationHistoryStore.updateEntryResult(
+                    context = appContext,
+                    entryId = entryId,
+                    newRawText = result.text,
+                    newFinalText = result.text,
+                    newModelUsed = result.modelUsed
+                )
+            }
+            appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LAST_TRANSCRIPT, result.text)
+                .putString(KEY_LAST_MODEL_USED, result.modelUsed)
+                .apply()
+        }
+        return result
+    }
+
     suspend fun transcribe(
         context: Context,
         samples: FloatArray,
         targetPackageName: String = "",
         onProgress: ((Int) -> Unit)? = null
     ): String {
-        return transcribeDetailed(context, samples, targetPackageName, onProgress).text
+        return transcribeDetailed(
+            context = context,
+            samples = samples,
+            targetPackageName = targetPackageName,
+            onProgress = onProgress
+        ).text
     }
 
     private fun releaseWhisperEngines() {
@@ -395,5 +548,7 @@ object CanarinhoEngineManager {
         smallEngine = null
         turboEngine?.release()
         turboEngine = null
+        parakeetEngine?.release()
+        parakeetEngine = null
     }
 }

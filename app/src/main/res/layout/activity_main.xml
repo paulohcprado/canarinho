@@ -197,6 +197,14 @@
                                 android:layout_weight="1"
                                 android:text="@string/btn_send" />
                         </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btn_history_retranscribe"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/btn_history_retranscribe" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -329,6 +337,52 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="6dp"
+                    android:text="@string/section_audio_history"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/switch_prefer_builtin_mic"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/switch_prefer_builtin_mic_label"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:layout_marginBottom="8dp"
+                            android:alpha="0.80"
+                            android:text="@string/prefer_builtin_mic_desc"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/switch_dictation_history"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="@string/switch_history_enabled_label"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
                     android:text="@string/section_voice_model"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -340,16 +394,22 @@
                     android:orientation="vertical">
 
                     <RadioButton
-                        android:id="@+id/rb_small"
+                        android:id="@+id/rb_parakeet"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/rb_whisper_small" />
+                        android:text="@string/rb_parakeet_tdt" />
 
                     <RadioButton
                         android:id="@+id/rb_turbo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/rb_whisper_turbo" />
+
+                    <RadioButton
+                        android:id="@+id/rb_small"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/rb_whisper_small" />
 
                     <RadioButton
                         android:id="@+id/rb_auto"
@@ -419,16 +479,28 @@
                             android:orientation="vertical">
 
                             <RadioButton
-                                android:id="@+id/rb_refiner_05b"
+                                android:id="@+id/rb_refiner_gemma4_e2b"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="@string/rb_refiner_05b" />
+                                android:text="@string/rb_refiner_gemma4_e2b" />
+
+                            <RadioButton
+                                android:id="@+id/rb_refiner_gemma4_e4b"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/rb_refiner_gemma4_e4b" />
 
                             <RadioButton
                                 android:id="@+id/rb_refiner_15b"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:text="@string/rb_refiner_15b" />
+
+                            <RadioButton
+                                android:id="@+id/rb_refiner_05b"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/rb_refiner_05b" />
                         </RadioGroup>
 
                         <Button
