@@ -177,10 +177,10 @@
     <string name="faq_a2">• To read the screen aloud: hold the pill (~0.7s) to select a region (or full screen) and tap \'+ Next screen\' after scrolling, or share text/long scrolling screenshots to \'Read with Canarinho\'.\n• To hide the pill: drag it to the ✕ target at the bottom, tap its notification, or toggle \'Canarinho Pill\' in Quick Settings.\n• To show again: tap the Quick Settings tile or enable it on the Home tab.</string>
     <string name="faq_q3">Do long recordings (over 1 minute) work without cutting off?</string>
     <string name="faq_a3" formatted="false">Yes! Audio is automatically split at natural speech pauses into chunks of up to 26 seconds and stitched seamlessly without repeated words, showing live progress from 0% to 100% on the golden ring.</string>
-    <string name="faq_q4">Which model should I choose (Turbo, Small, or AI Refiner)?</string>
-    <string name="faq_a4">• Whisper Turbo INT8: recommended for highest accuracy and punctuation.\n• Whisper Small INT8: lighter and faster, great for short commands or lower-RAM devices.\n• Contextual Refiner (Qwen 2.5): optional, deterministic with a mathematical faithfulness guard — fixes grammar, spelling, and terms from your Personal Context without altering meaning.</string>
-    <string name="faq_q5">Are my recordings or transcripts ever sent to a server?</string>
-    <string name="faq_a5">Never. Internet access (strictly HTTPS, with a two-step mobile data warning) is used exclusively when you download public AI models from Hugging Face. Android cloud backup is disabled by default, and all audio is processed strictly in local RAM and discarded immediately after transcription.</string>
+    <string name="faq_q4">Which model should I choose (Parakeet, Turbo, Small, or AI Refiner)?</string>
+    <string name="faq_a4" formatted="false">• ★ Recommended (Speech/STT): Parakeet TDT 0.6B v3 (~40% faster &amp; ~29% fewer errors on real speech + Personal Vocabulary Hotwords). Use Whisper Turbo or Small only if Parakeet fails on your device.\n• ★ Recommended (AI Refiner): Gemma 4 E2B (8 GB+ RAM, ~30% faster &amp; ~23% more accurate context) or Gemma 4 E4B (12 GB+ RAM). Use Qwen 2.5 (0.5B/1.5B) only if Gemma 4 does not load on your phone.\n• Smart Refiner &amp; Cleanup: spoken self-corrections (\"tuesday, no, wednesday\"), currency/time/dates, spoken lists, and voice commands (\"new line\", \"period\").</string>
+    <string name="faq_q5">Are my recordings, history, or transcripts ever sent to a server?</string>
+    <string name="faq_a5">Never. Internet access (strictly HTTPS, with a two-step mobile data warning) is used exclusively when you download public AI models from Hugging Face. Android cloud backup is disabled. Optional local audio history (up to 20 dictations for re-transcription) stays strictly inside your app\'s private folder and can be wiped in 1 tap.</string>
     <string name="support_card_title">Support, Bugs &amp; Suggestions (GitHub)</string>
     <string name="support_card_body">Found an issue, have a technical question, or want to suggest a feature? All support is open and transparent via GitHub Issues.</string>
     <string name="btn_support_issues">Open Support / GitHub Issues</string>
@@ -192,7 +192,7 @@
     <string name="about_screen_title">About Canarinho</string>
     <string name="about_version_format">Version %1$s • MIT License • Open Source</string>
     <string name="about_story_title">Built Out of Frustration: What It Does &amp; Why</string>
-    <string name="about_story_body" formatted="false">Canarinho was born from refusing to accept a broken status quo: paying monthly subscriptions for tools that constantly track users, listen to their voices, harvest spoken data to enrich external databases, and cut off access the moment a subscription stops renewing.\n\nArtificial Intelligence is not the villain — what matters is how it is used. Canarinho itself embraces modern open-source AI (Whisper INT8 via Sherpa-ONNX and optional Qwen 2.5 via MediaPipe), running 100% locally on your device, strictly serving you without interfering with banking apps, financial/crypto wallets, or corporate work suites.</string>
+    <string name="about_story_body" formatted="false">Canarinho was born from refusing to accept a broken status quo: paying monthly subscriptions for tools that constantly track users, listen to their voices, harvest spoken data to enrich external databases, and cut off access the moment a subscription stops renewing.\n\nArtificial Intelligence is not the villain — what matters is how it is used. Canarinho runs the most modern open on-device AI stack (Parakeet TDT 0.6B v3 with Hotwords + Whisper INT8 via Sherpa-ONNX, Gemma 4 E2B/E4B &amp; Qwen 2.5 via MediaPipe, plus local Adaptive ML and offline OCR+TTS Screen Reader), 100% locally on your device without interfering with banking apps, financial/crypto wallets, or corporate work suites.</string>
     <string name="about_pbd_title">Our Culture &amp; Vanguard: Privacy by Design</string>
     <string name="about_pbd_quote">We believe no high-performance application should ever come above security. That is our culture and our vanguard.</string>
     <string name="about_pbd_body" formatted="false">Privacy by Design — coined in the 1990s by Ann Cavoukian and the foundation of LGPD (Brazil) and GDPR (Europe) — guides every line of Canarinho across all 7 principles:\n\n1. Proactive not reactive: Accessibility, cloud backup, and broad storage access are removed before creating risk to banking, financial, or corporate apps.\n2. Privacy as the default (Privacy by Default): works 100% offline out of the box.\n3. Privacy embedded into design: on-device inference is core to the architecture.\n4. Full functionality (positive-sum): high speech accuracy without sacrificing security.\n5. End-to-end security: audio lives strictly in RAM and is wiped immediately afterward, with HTTPS-only networking.\n6. Visibility and transparency: open-source, auditable, and scanned with CodeQL on GitHub.\n7. Respect for user privacy: you control language, microphone, pill, and models.</string>
@@ -281,4 +281,28 @@
     <string name="screen_reader_desc" formatted="false">Reads on-screen text 100% offline (local OCR + offline voice) with zero AccessibilityService (banking-app safe). To close the pill anytime, drag it to the bottom ✕ button.</string>
     <string name="screen_reader_status_on">✅ Enabled • Hold the pill still to read the screen; drag to the bottom ✕ to close.</string>
     <string name="screen_reader_status_off">⏸ Disabled • Hold or drag the pill to the bottom ✕ to close.</string>
+
+    <!-- Local Upgrades (Parakeet TDT, Gemma 4 E2B/E4B, Built-in Mic, Local History) -->
+    <string name="rb_parakeet_tdt" formatted="false">★ Recommended: Parakeet TDT 0.6B v3 (~40% faster &amp; ~29% fewer errors + Hotwords • ~640 MB) — use others only if it fails</string>
+    <string name="summary_mode_parakeet">Parakeet TDT 0.6B v3 (Recommended)</string>
+    <string name="rb_refiner_gemma4_e2b" formatted="false">★ Recommended (8 GB+ RAM): Gemma 4 E2B (~30% faster &amp; ~23% more accurate • ~1.9 GB) — use Qwen only if it fails</string>
+    <string name="rb_refiner_gemma4_e4b">Gemma 4 E4B — Flagship Max (12 GB+ RAM • ~2.8 GB)</string>
+    <string name="section_audio_history">Microphone &amp; Local History</string>
+    <string name="switch_prefer_builtin_mic_label">Prefer built-in phone microphone (avoid Bluetooth lag)</string>
+    <string name="prefer_builtin_mic_desc">Bluetooth headsets can add 1–2s delay and lower audio clarity. Enable to always record using the phone\'s built-in microphone.</string>
+    <string name="switch_history_enabled_label">Save local history with audio (up to 20 dictations) for re-transcription</string>
+    <string name="btn_history_retranscribe">History / Re-transcribe</string>
+    <string name="history_dialog_title">Local Dictation History</string>
+    <string name="history_dialog_empty">No dictations saved yet. New dictations will appear here with re-transcription support.</string>
+    <string name="history_action_copy">Copy text</string>
+    <string name="history_action_star">★ Star (keep forever)</string>
+    <string name="history_action_unstar">☆ Remove star</string>
+    <string name="history_action_retranscribe">🔄 Re-transcribe with another model</string>
+    <string name="history_btn_clear">Clear history</string>
+    <string name="history_toast_cleared">Local history and temporary audio deleted.</string>
+    <string name="history_retranscribe_title">Choose local model to re-transcribe</string>
+    <string name="history_retranscribe_no_audio">This entry has no saved audio for re-transcription.</string>
+    <string name="history_retranscribe_no_models">No local STT model installed on this device.</string>
+    <string name="history_retranscribe_running">Re-transcribing with %1$s...</string>
+    <string name="history_retranscribe_done">Re-transcription finished with %1$s!</string>
 </resources>

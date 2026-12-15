@@ -1,9 +1,13 @@
 package org.canarinho.voice.audio
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,20 +40,38 @@ class PcmAudioRecorder {
     }
 
     @SuppressLint("MissingPermission")
-    fun start(scope: CoroutineScope) {
+    fun start(
+        scope: CoroutineScope,
+        context: Context? = null,
+        preferBuiltinMic: Boolean = false
+    ) {
         val minBuf = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(3200)
 
-        audioRecord = AudioRecord(
+        val record = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
             minBuf * 4
         )
+        if (preferBuiltinMic && context != null) {
+            try {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                val builtinMic = am?.getDevices(AudioManager.GET_DEVICES_INPUTS)
+                    ?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+                if (builtinMic != null) {
+                    val ok = record.setPreferredDevice(builtinMic)
+                    Log.i("PcmAudioRecorder", "Preferir microfone embutido (anti-Bluetooth): applied=$ok")
+                }
+            } catch (e: Exception) {
+                Log.w("PcmAudioRecorder", "Não foi possível fixar microfone embutido: ${e.message}")
+            }
+        }
+        audioRecord = record
         synchronized(pcmChunks) {
             pcmChunks.clear()
             totalSamples = 0

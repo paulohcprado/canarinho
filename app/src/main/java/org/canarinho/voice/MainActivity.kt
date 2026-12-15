@@ -40,8 +40,10 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.switchmaterial.SwitchMaterial
 import org.canarinho.voice.ai.CanarinhoEngineManager
+import org.canarinho.voice.ai.ParakeetEngine
 import org.canarinho.voice.ai.TextRefinerEngine
 import org.canarinho.voice.ai.WhisperEngine
+import org.canarinho.voice.audio.DictationHistoryStore
 import org.canarinho.voice.ml.AdaptiveAccelerator
 import org.canarinho.voice.ml.AdaptiveCrypto
 import org.canarinho.voice.reader.ScreenReaderService
@@ -114,17 +116,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtLastTranscript: TextView
     private lateinit var btnCopyLast: Button
     private lateinit var btnSendLast: Button
+    private lateinit var btnHistoryRetranscribe: Button
     private lateinit var btnPermMic: Button
     private lateinit var btnPermOverlay: Button
+    private lateinit var switchPreferBuiltinMic: SwitchMaterial
+    private lateinit var switchDictationHistory: SwitchMaterial
     private lateinit var spinnerLang: Spinner
     private lateinit var rbSmall: RadioButton
     private lateinit var rbTurbo: RadioButton
+    private lateinit var rbParakeet: RadioButton
     private lateinit var rbAuto: RadioButton
     private lateinit var btnDownload: Button
     private lateinit var progressDownload: ProgressBar
     private lateinit var txtStatus: TextView
     private lateinit var rbRefiner05b: RadioButton
     private lateinit var rbRefiner15b: RadioButton
+    private lateinit var rbRefinerGemma4E2b: RadioButton
+    private lateinit var rbRefinerGemma4E4b: RadioButton
     private lateinit var btnDownloadRefiner: Button
     private lateinit var progressRefiner: ProgressBar
     private lateinit var txtRefinerStatus: TextView
@@ -234,6 +242,8 @@ class MainActivity : AppCompatActivity() {
         txtLastTranscript = findViewById(R.id.txt_last_transcript)
         btnCopyLast = findViewById(R.id.btn_copy_last)
         btnSendLast = findViewById(R.id.btn_send_last)
+        btnHistoryRetranscribe = findViewById(R.id.btn_history_retranscribe)
+        btnHistoryRetranscribe.setOnClickListener { showDictationHistoryDialog() }
 
         switchAutoStartBoot.isChecked = prefs.getBoolean(CanarinhoEngineManager.KEY_AUTO_START_ON_BOOT, true)
         switchAutoStartBoot.setOnCheckedChangeListener { _, isChecked ->
@@ -296,8 +306,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Microfone Anti-Bluetooth & Histórico Local
+        switchPreferBuiltinMic = findViewById(R.id.switch_prefer_builtin_mic)
+        switchDictationHistory = findViewById(R.id.switch_dictation_history)
+        switchPreferBuiltinMic.isChecked = CanarinhoEngineManager.isPreferBuiltinMicEnabled(this)
+        switchPreferBuiltinMic.setOnCheckedChangeListener { _, isChecked ->
+            CanarinhoEngineManager.setPreferBuiltinMicEnabled(this, isChecked)
+        }
+        switchDictationHistory.isChecked = DictationHistoryStore.isEnabled(this)
+        switchDictationHistory.setOnCheckedChangeListener { _, isChecked ->
+            DictationHistoryStore.setEnabled(this, isChecked)
+        }
+
         rbSmall = findViewById(R.id.rb_small)
         rbTurbo = findViewById(R.id.rb_turbo)
+        rbParakeet = findViewById(R.id.rb_parakeet)
         rbAuto = findViewById(R.id.rb_auto)
         btnDownload = findViewById(R.id.btn_download_model)
         progressDownload = findViewById(R.id.progress_download)
@@ -306,6 +329,7 @@ class MainActivity : AppCompatActivity() {
         val savedModel = prefs.getString("model_type", hw.recommendedModel) ?: hw.recommendedModel
         when (savedModel) {
             CanarinhoEngineManager.MODEL_SMALL -> rbSmall.isChecked = true
+            CanarinhoEngineManager.MODEL_PARAKEET -> rbParakeet.isChecked = true
             CanarinhoEngineManager.MODEL_AUTO -> rbAuto.isChecked = true
             else -> rbTurbo.isChecked = true
         }
@@ -315,6 +339,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<RadioGroup>(R.id.radio_model).setOnCheckedChangeListener { _, checkedId ->
             val selected = when (checkedId) {
                 R.id.rb_small -> CanarinhoEngineManager.MODEL_SMALL
+                R.id.rb_parakeet -> CanarinhoEngineManager.MODEL_PARAKEET
                 R.id.rb_auto -> CanarinhoEngineManager.MODEL_AUTO
                 else -> CanarinhoEngineManager.MODEL_TURBO
             }
@@ -322,9 +347,11 @@ class MainActivity : AppCompatActivity() {
             refreshModelStatus()
             refreshHomeSummary()
             val ready = when (selected) {
+                CanarinhoEngineManager.MODEL_PARAKEET -> ParakeetEngine.isModelInstalled(this)
                 CanarinhoEngineManager.MODEL_AUTO ->
                     WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_SMALL) ||
-                        WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_TURBO)
+                        WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_TURBO) ||
+                        ParakeetEngine.isModelInstalled(this)
                 else -> WhisperEngine.isModelInstalled(this, selected)
             }
             if (ready) {
@@ -337,6 +364,7 @@ class MainActivity : AppCompatActivity() {
             val modelsToDownload = when {
                 rbSmall.isChecked -> listOf(CanarinhoEngineManager.MODEL_SMALL)
                 rbTurbo.isChecked -> listOf(CanarinhoEngineManager.MODEL_TURBO)
+                rbParakeet.isChecked -> listOf(CanarinhoEngineManager.MODEL_PARAKEET)
                 else -> {
                     val missing = mutableListOf<String>()
                     if (!WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_SMALL)) {
@@ -351,10 +379,12 @@ class MainActivity : AppCompatActivity() {
             requestDownloadWithNetworkGuard(DownloadTarget.Whisper(modelsToDownload))
         }
 
-        // Corretor Contextual Offline (Qwen 2.5 via MediaPipe)
+        // Corretor Contextual Offline (Qwen 2.5 / Gemma 4 E2B-E4B via MediaPipe)
         switchAiRefiner = findViewById(R.id.switch_ai_refiner)
         rbRefiner05b = findViewById(R.id.rb_refiner_05b)
         rbRefiner15b = findViewById(R.id.rb_refiner_15b)
+        rbRefinerGemma4E2b = findViewById(R.id.rb_refiner_gemma4_e2b)
+        rbRefinerGemma4E4b = findViewById(R.id.rb_refiner_gemma4_e4b)
         btnDownloadRefiner = findViewById(R.id.btn_download_refiner)
         progressRefiner = findViewById(R.id.progress_refiner_download)
         txtRefinerStatus = findViewById(R.id.txt_refiner_status)
@@ -365,10 +395,11 @@ class MainActivity : AppCompatActivity() {
             CanarinhoEngineManager.KEY_REFINER_VARIANT,
             if (hw.ramGb >= 10) TextRefinerEngine.REFINER_QWEN_15B else TextRefinerEngine.REFINER_QWEN_05B
         ) ?: TextRefinerEngine.REFINER_QWEN_05B
-        if (savedRefinerVariant == TextRefinerEngine.REFINER_QWEN_15B) {
-            rbRefiner15b.isChecked = true
-        } else {
-            rbRefiner05b.isChecked = true
+        when (savedRefinerVariant) {
+            TextRefinerEngine.REFINER_QWEN_15B -> rbRefiner15b.isChecked = true
+            TextRefinerEngine.REFINER_GEMMA4_E2B -> rbRefinerGemma4E2b.isChecked = true
+            TextRefinerEngine.REFINER_GEMMA4_E4B -> rbRefinerGemma4E4b.isChecked = true
+            else -> rbRefiner05b.isChecked = true
         }
 
         editCustomContext.setText(prefs.getString(CanarinhoEngineManager.KEY_CUSTOM_CONTEXT, "") ?: "")
@@ -388,10 +419,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<RadioGroup>(R.id.radio_refiner).setOnCheckedChangeListener { _, checkedId ->
-            val variant = if (checkedId == R.id.rb_refiner_15b) {
-                TextRefinerEngine.REFINER_QWEN_15B
-            } else {
-                TextRefinerEngine.REFINER_QWEN_05B
+            val variant = when (checkedId) {
+                R.id.rb_refiner_15b -> TextRefinerEngine.REFINER_QWEN_15B
+                R.id.rb_refiner_gemma4_e2b -> TextRefinerEngine.REFINER_GEMMA4_E2B
+                R.id.rb_refiner_gemma4_e4b -> TextRefinerEngine.REFINER_GEMMA4_E4B
+                else -> TextRefinerEngine.REFINER_QWEN_05B
             }
             prefs.edit().putString(CanarinhoEngineManager.KEY_REFINER_VARIANT, variant).apply()
             refreshRefinerStatus()
@@ -403,11 +435,7 @@ class MainActivity : AppCompatActivity() {
 
         btnDownloadRefiner.setOnClickListener {
             if (isDownloadingRefiner) return@setOnClickListener
-            val variant = if (rbRefiner15b.isChecked) {
-                TextRefinerEngine.REFINER_QWEN_15B
-            } else {
-                TextRefinerEngine.REFINER_QWEN_05B
-            }
+            val variant = selectedRefinerVariant()
             requestDownloadWithNetworkGuard(DownloadTarget.Refiner(variant))
         }
 
@@ -633,23 +661,30 @@ class MainActivity : AppCompatActivity() {
 
     // ==================== PROTEÇÃO DE DADOS MÓVEIS (2x) + FILA WI-FI ====================
 
+    private fun selectedRefinerVariant(): String = when {
+        rbRefiner15b.isChecked -> TextRefinerEngine.REFINER_QWEN_15B
+        rbRefinerGemma4E2b.isChecked -> TextRefinerEngine.REFINER_GEMMA4_E2B
+        rbRefinerGemma4E4b.isChecked -> TextRefinerEngine.REFINER_GEMMA4_E4B
+        else -> TextRefinerEngine.REFINER_QWEN_05B
+    }
+
     private fun describeDownloadTarget(target: DownloadTarget): Pair<String, String> {
         return when (target) {
             is DownloadTarget.Whisper -> {
                 val hasSmall = CanarinhoEngineManager.MODEL_SMALL in target.models
                 val hasTurbo = CanarinhoEngineManager.MODEL_TURBO in target.models
+                val hasParakeet = CanarinhoEngineManager.MODEL_PARAKEET in target.models
                 when {
+                    hasParakeet -> "Parakeet TDT 0.6B v3 INT8" to "~640 MB"
                     hasSmall && hasTurbo -> "Whisper Small + Turbo" to "~1.04 GB"
                     hasSmall -> "Whisper Small INT8" to "~240 MB"
                     else -> "Whisper Turbo INT8" to "~800 MB"
                 }
             }
             is DownloadTarget.Refiner -> {
-                if (target.variant == TextRefinerEngine.REFINER_QWEN_15B) {
-                    "Qwen 2.5 1.5B" to "~1.5 GB"
-                } else {
-                    "Qwen 2.5 0.5B" to "~521 MB"
-                }
+                val mb = TextRefinerEngine.getApproxSizeMb(target.variant)
+                val sizeStr = if (mb >= 1000) String.format(java.util.Locale.getDefault(), "~%.1f GB", mb / 1000f) else "~$mb MB"
+                TextRefinerEngine.getDisplayName(target.variant) to sizeStr
             }
         }
     }
@@ -781,15 +816,14 @@ class MainActivity : AppCompatActivity() {
                 names.add("Whisper Turbo")
                 approxMb += 800
             }
+            if (CanarinhoEngineManager.MODEL_PARAKEET in models) {
+                names.add("Parakeet TDT 0.6B v3")
+                approxMb += 640
+            }
         }
         if (rStr.isNotBlank()) {
-            if (rStr == TextRefinerEngine.REFINER_QWEN_15B) {
-                names.add("Qwen 2.5 1.5B")
-                approxMb += 1500
-            } else {
-                names.add("Qwen 2.5 0.5B")
-                approxMb += 521
-            }
+            names.add(TextRefinerEngine.getDisplayName(rStr))
+            approxMb += TextRefinerEngine.getApproxSizeMb(rStr)
         }
 
         if (names.isEmpty()) {
@@ -1132,6 +1166,7 @@ class MainActivity : AppCompatActivity() {
         )
         val modelMode = when {
             rbSmall.isChecked -> getString(R.string.summary_mode_small)
+            rbParakeet.isChecked -> getString(R.string.summary_mode_parakeet)
             rbAuto.isChecked -> getString(R.string.summary_mode_hybrid)
             else -> getString(R.string.summary_mode_turbo)
         }
@@ -1257,6 +1292,19 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        if (rbParakeet.isChecked) {
+            val installed = ParakeetEngine.isModelInstalled(this)
+            val modelDir = ParakeetEngine.getModelDir(this)
+            if (installed) {
+                txtStatus.text = getString(R.string.status_model_installed, "PARAKEET TDT v3", modelDir.absolutePath)
+                btnDownload.text = getString(R.string.btn_model_reinstall, "PARAKEET TDT v3")
+            } else {
+                txtStatus.text = getString(R.string.status_model_missing, "PARAKEET TDT v3")
+                btnDownload.text = getString(R.string.btn_download_single, "PARAKEET TDT v3")
+            }
+            return
+        }
+
         val selected = if (rbSmall.isChecked) CanarinhoEngineManager.MODEL_SMALL else CanarinhoEngineManager.MODEL_TURBO
         val installed = WhisperEngine.isModelInstalled(this, selected)
         val modelDir = WhisperEngine.getModelDir(this, selected)
@@ -1271,12 +1319,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshRefinerStatus() {
         if (isDownloadingRefiner) return
-        val variant = if (rbRefiner15b.isChecked) {
-            TextRefinerEngine.REFINER_QWEN_15B
-        } else {
-            TextRefinerEngine.REFINER_QWEN_05B
-        }
-        val label = if (variant == TextRefinerEngine.REFINER_QWEN_15B) "Qwen 2.5 1.5B" else "Qwen 2.5 0.5B"
+        val variant = selectedRefinerVariant()
+        val label = TextRefinerEngine.getDisplayName(variant)
         val installed = TextRefinerEngine.isRefinerInstalled(this, variant)
         if (installed) {
             val activeText = getString(
@@ -1288,6 +1332,134 @@ class MainActivity : AppCompatActivity() {
             txtRefinerStatus.text = getString(R.string.status_refiner_missing, label)
             btnDownloadRefiner.text = getString(R.string.btn_download_refiner_named, label)
         }
+    }
+
+    // ==================== HISTÓRICO LOCAL & RE-TRANSCRIÇÃO ====================
+
+    private fun showDictationHistoryDialog() {
+        uiScope.launch(Dispatchers.IO) {
+            val entries = DictationHistoryStore.listEntries(this@MainActivity)
+            withContext(Dispatchers.Main) {
+                if (entries.isEmpty()) {
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setTitle(getString(R.string.history_dialog_title))
+                        .setMessage(getString(R.string.history_dialog_empty))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                    return@withContext
+                }
+
+                val df = java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault())
+                val labels = entries.map { e ->
+                    val star = if (e.starred) "★ " else ""
+                    val preview = e.finalText.replace("\n", " ").take(64)
+                    val audioTag = if (e.hasAudio) "🎙" else "📝"
+                    "$star$audioTag [${df.format(java.util.Date(e.timestampMs))} · ${e.modelUsed.uppercase()}]\n$preview"
+                }.toTypedArray()
+
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle(getString(R.string.history_dialog_title))
+                    .setItems(labels) { _, which ->
+                        showHistoryEntryActionsDialog(entries[which])
+                    }
+                    .setNeutralButton(getString(R.string.history_btn_clear)) { _, _ ->
+                        uiScope.launch(Dispatchers.IO) {
+                            DictationHistoryStore.clearAll(this@MainActivity)
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.history_toast_cleared),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                    .setNegativeButton(getString(R.string.lang_cancel), null)
+                    .show()
+            }
+        }
+    }
+
+    private fun showHistoryEntryActionsDialog(entry: DictationHistoryStore.Entry) {
+        val actions = arrayOf(
+            getString(R.string.history_action_copy),
+            getString(if (entry.starred) R.string.history_action_unstar else R.string.history_action_star),
+            getString(R.string.history_action_retranscribe)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle("${entry.modelUsed.uppercase()} · ${String.format(java.util.Locale.getDefault(), "%.1fs", entry.durationSec)}")
+            .setItems(actions) { _, idx ->
+                when (idx) {
+                    0 -> {
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Canarinho", entry.finalText))
+                        Toast.makeText(this, getString(R.string.toast_copied_clipboard), Toast.LENGTH_SHORT).show()
+                    }
+                    1 -> {
+                        uiScope.launch(Dispatchers.IO) {
+                            DictationHistoryStore.toggleStar(this@MainActivity, entry.id)
+                            withContext(Dispatchers.Main) { showDictationHistoryDialog() }
+                        }
+                    }
+                    2 -> {
+                        if (!entry.hasAudio) {
+                            Toast.makeText(this, getString(R.string.history_retranscribe_no_audio), Toast.LENGTH_SHORT).show()
+                        } else {
+                            showRetranscribeModelPicker(entry)
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(getString(R.string.lang_cancel), null)
+            .show()
+    }
+
+    private fun showRetranscribeModelPicker(entry: DictationHistoryStore.Entry) {
+        val available = mutableListOf<Pair<String, String>>()
+        if (ParakeetEngine.isModelInstalled(this)) {
+            available.add("Parakeet TDT 0.6B v3" to CanarinhoEngineManager.MODEL_PARAKEET)
+        }
+        if (WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_TURBO)) {
+            available.add("Whisper Turbo" to CanarinhoEngineManager.MODEL_TURBO)
+        }
+        if (WhisperEngine.isModelInstalled(this, CanarinhoEngineManager.MODEL_SMALL)) {
+            available.add("Whisper Small" to CanarinhoEngineManager.MODEL_SMALL)
+        }
+        if (available.isEmpty()) {
+            Toast.makeText(this, getString(R.string.history_retranscribe_no_models), Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val names = available.map { it.first }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.history_retranscribe_title))
+            .setItems(names) { _, idx ->
+                val (label, modelKey) = available[idx]
+                Toast.makeText(this, getString(R.string.history_retranscribe_running, label), Toast.LENGTH_SHORT).show()
+                uiScope.launch {
+                    val res = CanarinhoEngineManager.retranscribeHistoryEntry(
+                        context = this@MainActivity,
+                        entryId = entry.id,
+                        overrideModelType = modelKey
+                    )
+                    if (res != null && res.text.isNotBlank()) {
+                        refreshLastTranscriptUi()
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.history_retranscribe_done, label),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.history_retranscribe_no_audio),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            .setNegativeButton(getString(R.string.lang_cancel), null)
+            .show()
     }
 
     private fun downloadRefinerModel(
@@ -1306,7 +1478,7 @@ class MainActivity : AppCompatActivity() {
             parentFile?.mkdirs()
         }
         val urlStr = TextRefinerEngine.getDownloadUrl(variant)
-        val label = if (variant == TextRefinerEngine.REFINER_QWEN_15B) "Qwen 2.5 1.5B" else "Qwen 2.5 0.5B"
+        val label = TextRefinerEngine.getDisplayName(variant)
 
         uiScope.launch(Dispatchers.IO) {
             val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
@@ -1391,6 +1563,16 @@ class MainActivity : AppCompatActivity() {
 
         val allFiles = mutableListOf<Triple<String, String, File>>()
         for (modelType in models) {
+            if (modelType == CanarinhoEngineManager.MODEL_PARAKEET) {
+                val targetDir = ParakeetEngine.getModelDir(this).apply { mkdirs() }
+                val baseHf = ParakeetEngine.HF_BASE_URL
+                allFiles.add(Triple("PARAKEET", "$baseHf/${ParakeetEngine.FILE_TOKENS}", File(targetDir, ParakeetEngine.FILE_TOKENS)))
+                allFiles.add(Triple("PARAKEET", "$baseHf/${ParakeetEngine.FILE_BPE_VOCAB}", File(targetDir, ParakeetEngine.FILE_BPE_VOCAB)))
+                allFiles.add(Triple("PARAKEET", "$baseHf/${ParakeetEngine.FILE_DECODER}", File(targetDir, ParakeetEngine.FILE_DECODER)))
+                allFiles.add(Triple("PARAKEET", "$baseHf/${ParakeetEngine.FILE_JOINER}", File(targetDir, ParakeetEngine.FILE_JOINER)))
+                allFiles.add(Triple("PARAKEET", "$baseHf/${ParakeetEngine.FILE_ENCODER}", File(targetDir, ParakeetEngine.FILE_ENCODER)))
+                continue
+            }
             val targetDir = WhisperEngine.getModelDir(this, modelType).apply { mkdirs() }
             val baseHf = if (modelType == CanarinhoEngineManager.MODEL_SMALL) {
                 "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main"

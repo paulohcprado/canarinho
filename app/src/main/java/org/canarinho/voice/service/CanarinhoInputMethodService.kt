@@ -338,7 +338,11 @@ class CanarinhoInputMethodService : InputMethodService() {
             eq.startAnimation()
         }
 
-        recorder.start(serviceScope)
+        recorder.start(
+            scope = serviceScope,
+            context = this,
+            preferBuiltinMic = CanarinhoEngineManager.isPreferBuiltinMicEnabled(this)
+        )
 
         eqFeedJob?.cancel()
         eqFeedJob = serviceScope.launch {
